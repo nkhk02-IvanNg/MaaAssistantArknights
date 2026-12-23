@@ -1593,6 +1593,8 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="Roguelike.CollapseList.Tip">用英文分号 ｢;｣ 隔开，留空将使用默认列表。</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Shopping">刷开局模式启用购物</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Squad">刷开局使用分队</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun">优先继续进行中的探索</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun.Tip">在大厅检测到未结束的探索时优先点击 ｢继续探索｣ 续跑，而不是直接放弃重开（适合崩溃重启后接续）。</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition1">第 1 位{key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition2">第 2 位{key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition3">第 3 位{key=Game.Operator}</system:String>

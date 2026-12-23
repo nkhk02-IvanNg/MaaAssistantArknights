@@ -1596,6 +1596,8 @@ DEBUGディレクトリに保存される画像には数量制限があり、超
     <system:String x:Key="Roguelike.CollapseList.Tip">英語のセミコロン ｢;｣ で区切る、空白のままにするとデフォルトリストが使用されます。</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Shopping">支援選択を得るモードで、ショッピング有効化</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Squad">支援選択を得るモードの分隊</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun">進行中の探索を優先して続行</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun.Tip">ロビーで未完了の探索を検出した際、放棄してやり直す代わりに ｢探索続行｣ を押して再開します（クラッシュ復旧後に便利）。</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition1">1人目の{key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition2">2人目の{key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition3">3人目の{key=Game.Operator}</system:String>

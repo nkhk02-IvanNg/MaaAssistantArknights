@@ -242,6 +242,11 @@ public class AsstRoguelikeTask : AsstBaseTask
     /// </summary>
     public string? StartWithSeed { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether 启动时优先继续进行中的探索。
+    /// </summary>
+    public bool ContinueExistingRun { get; set; }
+
     public override (AsstTaskType TaskType, JObject Params) Serialize()
     {
         var taskParams = new JObject
@@ -251,6 +256,7 @@ public class AsstRoguelikeTask : AsstBaseTask
             ["difficulty"] = Difficulty,
             ["starts_count"] = Starts,
             ["investment_enabled"] = InvestmentEnabled,
+            ["continue_existing_run"] = ContinueExistingRun,
         };
 
         // 快速飞三层：分队、职业组和开局干员换成满天赋机械师的固定开局，沿用 Core 刷等级的默认策略。

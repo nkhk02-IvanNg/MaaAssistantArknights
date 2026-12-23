@@ -293,6 +293,8 @@ public:
 
     bool get_use_nonfriend_support() const { return m_use_nonfriend_support; }
 
+    bool get_continue_existing_run() const { return m_continue_existing_run; }
+
 private:
     RoguelikeStatus m_status; // 局内状态
 
@@ -301,5 +303,6 @@ private:
     size_t m_start_oper_index = 0;                 // 下一次开局招募待消耗的顺位，每局重置，跨插件共享
     std::string m_start_roles;                     // 开局职业组，任务参数，整局不变
     bool m_use_nonfriend_support = false;          // 是否可以是非好友助战干员
+    bool m_continue_existing_run = false;          // 启动时优先继续进行中的探索
 };
 } // namespace asst

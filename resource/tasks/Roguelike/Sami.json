@@ -250,6 +250,22 @@
         "roi": [522, 525, 245, 81],
         "next": ["Sami@Roguelike@Continue"]
     },
+    "Sami@Roguelike@ContinueResume": {
+        "Doc": "萨米继续进行中的探索而不放弃",
+        "baseTask": "Sami@Roguelike@Continue",
+        "next": [
+            "Sami@Roguelike@ContinueResumeClick",
+            "Sami@Roguelike@MissionFailedFlag2",
+            "Sami@Roguelike@NextLevel#next",
+            "Sami@Roguelike@Stages#next",
+            "Sami@Roguelike@GetDrops#next"
+        ]
+    },
+    "Sami@Roguelike@ContinueResumeClick": {
+        "Doc": "萨米继续探索点击楼层标题返回ContinueResume",
+        "baseTask": "Sami@Roguelike@ContinueClick",
+        "next": ["Sami@Roguelike@ContinueResume"]
+    },
     "Sami@Roguelike@DeepExploration": {
         "template": "Roguelike@DeepExploration.png"
     },

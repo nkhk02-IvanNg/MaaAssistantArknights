@@ -95,6 +95,16 @@
         "next": ["Mizuki@Roguelike@StageEncounterEnter", "Mizuki@Roguelike@Stages#next"]
     },
     "Mizuki@Roguelike@Continue": {},
+    "Mizuki@Roguelike@ContinueResume": {
+        "Doc": "水月继续进行中的探索而不放弃",
+        "baseTask": "Mizuki@Roguelike@Continue",
+        "next": [
+            "Mizuki@Roguelike@MissionFailedFlag2",
+            "Mizuki@Roguelike@NextLevel#next",
+            "Mizuki@Roguelike@Stages#next",
+            "Mizuki@Roguelike@GetDrops#next"
+        ]
+    },
     "Mizuki@Roguelike@DataTraceback": {
         "action": "ClickSelf",
         "roi": [1114, 0, 166, 134],

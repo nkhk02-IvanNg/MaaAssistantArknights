@@ -5,6 +5,7 @@
 #include "Controller/Controller.h"
 #include "Task/ProcessTask.h"
 #include "Utils/Logger.hpp"
+#include <algorithm>
 #include <ranges>
 
 bool asst::RoguelikeFormationTaskPlugin::verify(AsstMsg msg, const json::value& details) const
@@ -84,6 +85,14 @@ bool asst::RoguelikeFormationTaskPlugin::_run()
     return true;
 }
 
+void asst::RoguelikeFormationTaskPlugin::reset_in_run_variables()
+{
+    cur_page = 1;
+    max_page = 1;
+    oper_list.clear();
+    m_last_detected_oper_names.clear();
+}
+
 void asst::RoguelikeFormationTaskPlugin::clear_and_reselect()
 {
     LogTraceFunction;
@@ -92,13 +101,25 @@ void asst::RoguelikeFormationTaskPlugin::clear_and_reselect()
     ProcessTask(*this, { "RoguelikeQuickFormationClearAndReselect" }).run();
 
     scan_oper();
-    // 如果新识别出的干员页数没有之前的多，说明没在最左侧开始识别
-    if (max_page > cur_page) {
-        cur_page = max_page;
-        swipe_to_first_page();
+    const bool all_reserve =
+        !oper_list.empty() && std::ranges::all_of(oper_list, [](const auto& oper) { return oper.name.starts_with("预备干员"); });
+    const std::string core_char = m_config->get_core_char();
+    const bool missing_core_with_reserve =
+        !core_char.empty() &&
+        std::ranges::any_of(oper_list, [](const auto& oper) { return oper.name.starts_with("预备干员"); }) &&
+        std::ranges::none_of(oper_list, [&](const auto& oper) { return oper.name == core_char; });
+    const bool need_rescan =
+        max_page > cur_page || oper_list.empty() || oper_list.size() < MaxNumOfOperPerPage || all_reserve ||
+        missing_core_with_reserve;
+    // 如果新识别出的干员页数异常、全是预备干员或缺少核心干员，彻底回滑到最左侧重扫一次
+    if (need_rescan) {
+        LogWarn << __FUNCTION__ << "formation scan looks incomplete, swiping left to rescan" << "max_page" << max_page
+                << "cur_page" << cur_page << "oper_count" << oper_list.size() << "all_reserve" << all_reserve
+                << "missing_core" << missing_core_with_reserve;
+        swipe_to_first_page_thorough();
         scan_oper();
     }
-    max_page = cur_page;
+    max_page = std::max(max_page, cur_page);
 
     // 将oper_list的每个干员重置为未选择
     for (auto& oper : oper_list) {
@@ -136,7 +157,8 @@ void asst::RoguelikeFormationTaskPlugin::clear_and_reselect()
 
     std::erase_if(oper_list, [&](const auto& oper) { return oper_to_select.contains(oper.name); });
     std::ranges::stable_partition(oper_list, [](const auto& oper) { return !oper.name.starts_with("预备干员"); });
-    std::ranges::move(oper_list | std::views::take(13 - sorted_oper_list.size()), std::back_inserter(sorted_oper_list));
+    const size_t remain = sorted_oper_list.size() < 13 ? 13 - sorted_oper_list.size() : 0;
+    std::ranges::move(oper_list | std::views::take(remain), std::back_inserter(sorted_oper_list));
 
     for (const auto& oper : sorted_oper_list) {
         select(oper);
@@ -210,16 +232,29 @@ void asst::RoguelikeFormationTaskPlugin::swipe_to_first_page()
     cur_page = 1;
 }
 
+void asst::RoguelikeFormationTaskPlugin::swipe_to_first_page_thorough()
+{
+    const int swipes = std::max({ cur_page, max_page, 3 }) + 1;
+    for (int i = 0; i < swipes && !need_exit(); ++i) {
+        ProcessTask(*this, { "RoguelikeRecruitOperListSwipeToTheLeft" }).run();
+    }
+    ProcessTask(*this, { "SleepAfterOperListQuickSwipe" }).run();
+    cur_page = 1;
+}
+
 void asst::RoguelikeFormationTaskPlugin::scan_oper()
 {
+    constexpr int MaxScanPages = 10;
     m_last_detected_oper_names.clear();
     oper_list.clear();
     cur_page = 1;
 
-    while (analyze()) { // 返回true说明新增了干员，可能还有下一页
+    while (!need_exit() && cur_page <= MaxScanPages && analyze()) { // 返回true说明新增了干员，可能还有下一页
         ProcessTask(*this, { "RoguelikeRecruitOperListSlowlySwipeToTheRight" }).run();
         cur_page++;
     }
 
-    cur_page--; // 最后多划了一下，退回最后一页的页码
+    if (cur_page > 1) {
+        cur_page--; // 最后多划了一下，退回最后一页的页码
+    }
 }

@@ -27,7 +27,10 @@ private:
         PickLastReward,
         CheckStartRunReward,
         StartRunRewardPageMissing,
+        ContinueResumed,
     };
+
+    static constexpr int MaxStallRecoveryAttempts = 2;
 
     // 刷开局支援页上认出的一张卡；index 即 blackflow_start_rewards 的位
     struct StartRunCard
@@ -68,5 +71,6 @@ private:
     mutable std::string m_terminal_trigger;
     mutable std::string m_terminal_pre_task;
     bool m_stop_after_abandon = false;
+    int m_stall_recovery_attempts = 0;
 };
 } // namespace asst::blackflow

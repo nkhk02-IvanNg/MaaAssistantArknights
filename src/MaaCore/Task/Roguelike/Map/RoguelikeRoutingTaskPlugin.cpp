@@ -114,7 +114,10 @@ bool asst::RoguelikeRoutingTaskPlugin::_run()
             ProcessTask(*this, { "RoguelikeRouting-MoveRightToPeek" }).run();
             cv::Mat image = ctrler()->get_image();
             cv::Mat image_draw = image.clone();
-            update_map(image, RoguelikeMap::INIT_INDEX + 1, image_draw);
+            if (!update_map(image, RoguelikeMap::INIT_INDEX + 1, image_draw)) {
+                LogError << __FUNCTION__ << "update_map failed in JieGarden_FastPassWithBattle";
+                break;
+            }
 #ifdef ASST_DEBUG
             utils::save_debug_image(
                 image_draw,
@@ -125,6 +128,10 @@ bool asst::RoguelikeRoutingTaskPlugin::_run()
 #endif
             m_need_generate_map = false;
 
+            if (m_map.size() == 0) {
+                LogError << __FUNCTION__ << "empty map in JieGarden_FastPassWithBattle";
+                break;
+            }
             // 根据第三列节点类型更新导航策略
             const size_t sample_node_of_last_column = m_map.size() - 1;
             const RoguelikeNodeType sample_node_type = m_map.get_node_type(sample_node_of_last_column);
@@ -184,7 +191,10 @@ bool asst::RoguelikeRoutingTaskPlugin::_run()
         if (m_need_generate_map) {
             cv::Mat image = ctrler()->get_image();
             cv::Mat image_draw = image.clone();
-            update_map(image, RoguelikeMap::INIT_INDEX + 1, image_draw);
+            if (!update_map(image, RoguelikeMap::INIT_INDEX + 1, image_draw)) {
+                LogError << __FUNCTION__ << "update_map failed in JieGarden_FastPassWithoutBattle";
+                break;
+            }
 #ifdef ASST_DEBUG
             utils::save_debug_image(
                 image_draw,
@@ -341,10 +351,21 @@ void asst::RoguelikeRoutingTaskPlugin::generate_map()
     // 第二列及以后的节点
     roi.x += m_column_offset;
     node_analyzer.set_roi(roi);
-    while (!need_exit() && node_analyzer.analyze()) {
+    constexpr int MaxMapColumns = 12;
+    std::string prev_col_sig;
+    while (!need_exit() && curr_col < MaxMapColumns && node_analyzer.analyze()) {
         ++curr_col;
         match_results = node_analyzer.get_result();
         sort_by_horizontal_(match_results);
+        std::string cur_col_sig;
+        for (const auto& [rect, score, templ_name] : match_results) {
+            cur_col_sig += templ_name + ":" + std::to_string(rect.y) + ";";
+        }
+        if (!cur_col_sig.empty() && cur_col_sig == prev_col_sig) {
+            LogWarn << __FUNCTION__ << "detected duplicate map column, stopping map generation" << "curr_col" << curr_col;
+            break;
+        }
+        prev_col_sig = std::move(cur_col_sig);
         for (const auto& [rect, score, templ_name] : match_results) {
             const RoguelikeNodeType type = RoguelikeMapInfo.templ2type(theme, templ_name);
             const size_t node = m_map.create_and_insert_node(type, curr_col, rect.y).value();

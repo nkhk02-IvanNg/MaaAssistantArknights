@@ -237,6 +237,11 @@ public class RoguelikeTask : BaseTask, IJsonOnDeserialized
     /// </summary>
     public bool StopWhenLevelMax { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether 启动时优先继续进行中的肉鸽探索而不放弃重开。
+    /// </summary>
+    public bool ContinueExistingRun { get; set; }
+
     public bool StartWithSeed { get; set; }
 
     public string Seed { get; set; } = string.Empty;

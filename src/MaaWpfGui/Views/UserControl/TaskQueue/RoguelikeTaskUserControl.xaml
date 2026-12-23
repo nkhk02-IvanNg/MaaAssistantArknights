@@ -505,6 +505,19 @@
                     Text="{DynamicResource Roguelike.StopAtFinalBoss}"
                     TextWrapping="Wrap" />
             </CheckBox>
+            <StackPanel
+                Margin="0,5"
+                Orientation="Horizontal"
+                Visibility="{c:Binding 'RoguelikeMode != task:RoguelikeMode.Collectible and RoguelikeMode != task:RoguelikeMode.BlackFlowStartRun and RoguelikeMode != task:RoguelikeMode.CLP_PDS and RoguelikeMode != task:RoguelikeMode.FindPlaytime',
+                                       Source={x:Static taskQueue_vms:RoguelikeTaskUserControlModel.Instance}}">
+                <CheckBox IsChecked="{Binding RoguelikeContinueExistingRun}">
+                    <TextBlock
+                        Block.TextAlignment="Left"
+                        Text="{DynamicResource Roguelike.ContinueExistingRun}"
+                        TextWrapping="Wrap" />
+                </CheckBox>
+                <controls:TooltipBlock TooltipText="{DynamicResource Roguelike.ContinueExistingRun.Tip}" />
+            </StackPanel>
             <CheckBox
                 Margin="0,5"
                 d:Visibility="Visible"

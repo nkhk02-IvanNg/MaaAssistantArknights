@@ -38,6 +38,16 @@
         "template": "Phantom@Roguelike@StageEncounterSpecialClose.png"
     },
     "Phantom@Roguelike@Continue": {},
+    "Phantom@Roguelike@ContinueResume": {
+        "Doc": "傀影继续进行中的探索而不放弃",
+        "baseTask": "Phantom@Roguelike@Continue",
+        "next": [
+            "Phantom@Roguelike@MissionFailedFlag2",
+            "Phantom@Roguelike@NextLevel#next",
+            "Phantom@Roguelike@Stages#next",
+            "Phantom@Roguelike@GetDrops#next"
+        ]
+    },
     "Phantom@Roguelike@DeepExploration": {
         "template": "Phantom@Roguelike@DeepExploration.png"
     },

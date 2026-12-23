@@ -81,20 +81,29 @@ bool asst::RoguelikeStageEncounterTaskPlugin::_run()
         return false;
     }
 
-    cv::Mat image = ctrler()->get_image();
-    OCRer name_analyzer(image);
-    name_analyzer.set_task_info(event_name_task_ptr);
-    name_analyzer.set_required(event_names);
+    constexpr int MaxTitleOcrRetries = 3;
+    std::vector<OCRer::Result> result_vec;
+    for (int attempt = 0; attempt < MaxTitleOcrRetries && !need_exit(); ++attempt) {
+        cv::Mat image = ctrler()->get_image();
+        OCRer name_analyzer(image);
+        name_analyzer.set_task_info(event_name_task_ptr);
+        name_analyzer.set_required(event_names);
 
-    if (!name_analyzer.analyze()) {
-        Log.error("Unknown Event");
-        callback(AsstMsg::SubTaskExtraInfo, basic_info_with_what("EncounterOcrError"));
-        return true;
+        if (name_analyzer.analyze()) {
+            result_vec = name_analyzer.get_result();
+            if (!result_vec.empty()) {
+                break;
+            }
+        }
+        if (attempt + 1 < MaxTitleOcrRetries) {
+            LogWarn << __FUNCTION__ << "event title OCR missed, retrying" << "attempt" << attempt + 1;
+            sleep(500);
+        }
     }
 
-    const auto& result_vec = name_analyzer.get_result();
     if (result_vec.empty()) {
         Log.error("Unknown Event");
+        callback(AsstMsg::SubTaskExtraInfo, basic_info_with_what("EncounterOcrError"));
         return true;
     }
 
@@ -102,12 +111,18 @@ bool asst::RoguelikeStageEncounterTaskPlugin::_run()
     m_reported_event_name.clear();
 
     // 处理主事件及其链式 next_event
-    while (!current_event_name.empty() && !need_exit()) {
+    constexpr int MaxEventChainSteps = 20;
+    int chain_steps = 0;
+    while (!current_event_name.empty() && !need_exit() && chain_steps < MaxEventChainSteps) {
         auto next = handle_single_event(current_event_name);
         if (!next) {
             break;
         }
         current_event_name = next.value();
+        ++chain_steps;
+    }
+    if (chain_steps >= MaxEventChainSteps) {
+        LogWarn << __FUNCTION__ << "reached MaxEventChainSteps" << MaxEventChainSteps;
     }
 
     return true;
@@ -635,6 +650,12 @@ bool asst::RoguelikeStageEncounterTaskPlugin::select_analyzed_option(size_t inde
     auto next_click = Clock::time_point {};
     bool option_clicked = false;
     int confirmation_clicks = 0;
+    constexpr int MaxOptionClicks = 10;
+    constexpr int MaxScrollSteps = 15;
+    constexpr int MaxMissingInView = 6;
+    int option_clicks = 0;
+    int scroll_steps = 0;
+    int missing_in_view_count = 0;
     while (!need_exit()) {
         const auto observed_at = Clock::now();
         const cv::Mat image = get_event_image();
@@ -680,12 +701,20 @@ bool asst::RoguelikeStageEncounterTaskPlugin::select_analyzed_option(size_t inde
 
             // 每轮只推进一次定位，继续寻找同一目标；滑动和匹配不刷新点击计时。
             if (index < m_view_begin) {
+                if (++scroll_steps > MaxScrollSteps) {
+                    LogError << __FUNCTION__ << "Scroll retry limit reached moving backward" << index + 1;
+                    return false;
+                }
                 if (!move_backward()) {
                     return false;
                 }
                 continue;
             }
             if (index >= m_view_end) {
+                if (++scroll_steps > MaxScrollSteps) {
+                    LogError << __FUNCTION__ << "Scroll retry limit reached moving forward" << index + 1;
+                    return false;
+                }
                 if (!move_forward()) {
                     return false;
                 }
@@ -693,8 +722,20 @@ bool asst::RoguelikeStageEncounterTaskPlugin::select_analyzed_option(size_t inde
             }
             if (m_option_y_in_view[index] == UNDEFINED) {
                 LogError << __FUNCTION__ << "Target option is missing within the visible range" << index + 1;
+                if (++missing_in_view_count >= MaxMissingInView) {
+                    LogError << __FUNCTION__ << "Target option missing retry limit reached" << index + 1;
+                    return false;
+                }
+                if (!sleep(ObservationDelay)) {
+                    return false;
+                }
                 continue;
             }
+            if (++option_clicks > MaxOptionClicks) {
+                LogError << __FUNCTION__ << "Option click retry limit reached" << index + 1;
+                return false;
+            }
+            missing_in_view_count = 0;
             if (!click_analyzed_option(index)) {
                 return false;
             }
@@ -735,7 +776,8 @@ bool asst::RoguelikeStageEncounterTaskPlugin::click_analyzed_option(size_t index
 
 cv::Mat asst::RoguelikeStageEncounterTaskPlugin::get_event_image()
 {
-    while (!need_exit()) {
+    constexpr int MaxLoadingWaits = 30;
+    for (int waits = 0; waits < MaxLoadingWaits && !need_exit(); ++waits) {
         cv::Mat image = ctrler()->get_image();
         if (image.empty()) {
             LogError << __FUNCTION__ << "Failed to capture the encounter page";

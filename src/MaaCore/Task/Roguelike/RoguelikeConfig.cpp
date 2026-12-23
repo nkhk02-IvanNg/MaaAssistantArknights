@@ -243,6 +243,8 @@ bool asst::RoguelikeConfig::verify_and_load_params(const json::value& params)
         m_find_playTime_target = find_playTime_target;
     }
 
+    m_continue_existing_run = params.get("continue_existing_run", false);
+
     return true;
 }
 

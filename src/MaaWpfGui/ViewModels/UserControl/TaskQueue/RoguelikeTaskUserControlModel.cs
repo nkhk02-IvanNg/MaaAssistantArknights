@@ -886,6 +886,15 @@ public class RoguelikeTaskUserControlModel : TaskSettingsViewModel, RoguelikeTas
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether 启动时优先继续进行中的探索。
+    /// </summary>
+    public bool RoguelikeContinueExistingRun
+    {
+        get => GetTaskConfig<RoguelikeTask>().ContinueExistingRun;
+        set => SetTaskConfig<RoguelikeTask>(t => t.ContinueExistingRun == value, t => t.ContinueExistingRun = value);
+    }
+
+    /// <summary>
     /// Gets or sets a value indicating whether to automatically iterate the monthly squad.
     /// </summary>
     public bool RoguelikeMonthlySquadAutoIterate
@@ -1743,6 +1752,7 @@ public class RoguelikeTaskUserControlModel : TaskSettingsViewModel, RoguelikeTas
 
                 StopAtFinalBoss = roguelike.StopAtFinalBoss,
                 StopAtMaxLevel = roguelike.StopWhenLevelMax,
+                ContinueExistingRun = roguelike.ContinueExistingRun,
 
                 // 刷开局
                 CollectibleModeSquad = roguelike.SquadCollectible,

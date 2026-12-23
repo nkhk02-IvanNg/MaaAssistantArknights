@@ -574,6 +574,16 @@
         "postDelay": 500,
         "next": ["Roguelike@MissionFailedFlag2", "Roguelike@ExitThenAbandon"]
     },
+    "Roguelike@ContinueResume": {
+        "Doc": "继续进行中的探索而不放弃",
+        "baseTask": "Roguelike@Continue",
+        "next": [
+            "Roguelike@MissionFailedFlag2",
+            "Roguelike@NextLevel#next",
+            "Roguelike@Stages#next",
+            "Roguelike@GetDrops#next"
+        ]
+    },
     "Roguelike@DeepExploration": {
         "Doc": "base_task 深入调查入口",
         "template": "Roguelike@DeepExploration.png",

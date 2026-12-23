@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "BlackFlowTaskPort.h"
@@ -80,6 +82,9 @@ bool refresh_with_retries(Session& session, IBlackFlowTaskPort& port, std::strin
         }
         if (!current_error.empty()) {
             latest_error = std::move(current_error);
+        }
+        if (attempt == 0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
     }
     if (error != nullptr) {

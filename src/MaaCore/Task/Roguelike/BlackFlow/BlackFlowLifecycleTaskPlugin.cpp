@@ -164,6 +164,10 @@ bool BlackFlowLifecycleTaskPlugin::verify(AsstMsg msg, const json::value& detail
             return true;
         }
     }
+    if (msg == AsstMsg::SubTaskCompleted && task == "BlackFlow@Roguelike@ContinueResume") {
+        m_pending = PendingWork::ContinueResumed;
+        return true;
+    }
     if (msg == AsstMsg::SubTaskCompleted && task == "BlackFlow@Roguelike@NextLevel") {
         m_pending = PendingWork::RecordCurrentFloor;
         m_pending_details = details;
@@ -196,6 +200,7 @@ void BlackFlowLifecycleTaskPlugin::reset_in_run_variables()
     m_terminal_trigger.clear();
     m_terminal_pre_task.clear();
     m_stop_after_abandon = false;
+    m_stall_recovery_attempts = 0;
     Task.set_task_base("BlackFlow@Roguelike@StrategyTerminalAction", "BlackFlow@Roguelike@ExitThenAbandon-Enter");
     if (m_start_run) {
         m_prepared_run_finished = false;
@@ -238,6 +243,13 @@ bool BlackFlowLifecycleTaskPlugin::_run()
     if (work == PendingWork::StartRunRewardPageMissing) {
         stop_start_run("reward_page_missing");
         return false;
+    }
+    if (work == PendingWork::ContinueResumed) {
+        if (m_session != nullptr) {
+            m_session->request_movement_inventory_observation();
+            LogInfo << __FUNCTION__ << "BlackFlow continued existing run; requested movement inventory observation";
+        }
+        return true;
     }
     if (work == PendingWork::RecordCurrentFloor) {
         if (m_session == nullptr) {
@@ -291,6 +303,7 @@ bool BlackFlowLifecycleTaskPlugin::_run()
             report_outputs();
             return true;
         }
+        m_stall_recovery_attempts = 0;
         Log.info("BlackFlow current floor recognized", "floor", floor, "area", area_name);
         report_outputs();
         return true;
@@ -314,6 +327,14 @@ bool BlackFlowLifecycleTaskPlugin::_run()
     }
 
     if (m_session != nullptr && !m_session->terminated()) {
+        if (pre_task == "BlackFlow@Roguelike@RecoveryFailed" &&
+            m_stall_recovery_attempts < MaxStallRecoveryAttempts) {
+            ++m_stall_recovery_attempts;
+            LogWarn << __FUNCTION__ << "BlackFlow hit RecoveryFailed; attempting map recovery" << "attempt"
+                    << m_stall_recovery_attempts << "of" << MaxStallRecoveryAttempts;
+            Task.set_task_base("BlackFlow@Roguelike@StrategyTerminalAction", "BlackFlow@Roguelike@RecoverMap-Enter");
+            return true;
+        }
         auto [outcome, reason] = classify_unreported_termination(pre_task);
         Log.error("BlackFlow terminated without a strategy result", trigger, pre_task, outcome, reason);
         m_session->fail(std::move(outcome), std::move(reason), FailureDisposition::StopTask);

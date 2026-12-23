@@ -1593,6 +1593,8 @@ Recruitment permits are consumed faster than acquired; normally the timer expire
     <system:String x:Key="Roguelike.CollapseList.Tip">Separate with ｢;｣. Leave blank to use the default list.</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Shopping">Enable shopping in the grinding mode</system:String>
     <system:String x:Key="Roguelike.CollectibleMode.Squad">Squad to get collectibles</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun">Resume in-progress run</system:String>
+    <system:String x:Key="Roguelike.ContinueExistingRun.Tip">When an ongoing run is detected in the lobby, click Continue instead of abandoning and restarting (useful after crash recovery).</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition1">1st {key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition2">2nd {key=Game.Operator}</system:String>
     <system:String x:Key="Roguelike.CoreCharPosition3">3rd {key=Game.Operator}</system:String>

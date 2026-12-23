@@ -164,6 +164,14 @@
         "roi": [995, 565, 198, 104],
         "action": "ClickSelf"
     },
+    "BlackFlow@Roguelike@ContinueResume": {
+        "Doc": "黑流树海继续进行中的探索并经由NextLevel识别当前层数",
+        "baseTask": "BlackFlow@Roguelike@Continue",
+        "next": [
+            "BlackFlow@Roguelike@MissionFailedFlag2",
+            "BlackFlow@Roguelike@NextLevel-Enter"
+        ]
+    },
     "BlackFlow@Roguelike@CultivateAtMost": {
         "template": "BlackFlow@Roguelike@CultivateAtMost.png",
         "roi": [442, 361, 725, 179],

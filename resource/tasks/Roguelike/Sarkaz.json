@@ -149,6 +149,16 @@
         "template": "Sarkaz@Roguelike@CloseCollectionClose.png"
     },
     "Sarkaz@Roguelike@Continue": {},
+    "Sarkaz@Roguelike@ContinueResume": {
+        "Doc": "萨卡兹继续进行中的探索而不放弃",
+        "baseTask": "Sarkaz@Roguelike@Continue",
+        "next": [
+            "Sarkaz@Roguelike@MissionFailedFlag2",
+            "Sarkaz@Roguelike@NextLevel#next",
+            "Sarkaz@Roguelike@Stages#next",
+            "Sarkaz@Roguelike@GetDrops#next"
+        ]
+    },
     "Sarkaz@Roguelike@DecreaseBurdenAbandon": {
         "templThreshold": 0.9,
         "roi": [499, 471, 167, 151],

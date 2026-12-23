@@ -153,6 +153,16 @@
         "next": ["#self", "JieGarden@Roguelike@NextLevel", "JieGarden@Roguelike@NextLevel#next"]
     },
     "JieGarden@Roguelike@Continue": {},
+    "JieGarden@Roguelike@ContinueResume": {
+        "Doc": "界园继续进行中的探索而不放弃",
+        "baseTask": "JieGarden@Roguelike@Continue",
+        "next": [
+            "JieGarden@Roguelike@MissionFailedFlag2",
+            "JieGarden@Roguelike@NextLevel#next",
+            "JieGarden@Roguelike@Stages#next",
+            "JieGarden@Roguelike@GetDrops#next"
+        ]
+    },
     "JieGarden@Roguelike@CoppersAbandonConfirm": {
         "Doc": "放弃交换通宝的确认按钮",
         "baseTask": "JieGarden@Roguelike@CoppersListDialogConfirm",

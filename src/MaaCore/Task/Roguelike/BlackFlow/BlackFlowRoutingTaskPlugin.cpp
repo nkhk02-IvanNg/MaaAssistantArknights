@@ -45,6 +45,7 @@ void BlackFlowRoutingTaskPlugin::reset_in_run_variables()
 {
     m_pending = PendingWork::None;
     m_page_recovery_attempted = false;
+    m_map_recovery_attempts = 0;
     m_replan_current_map = false;
     m_move_confirmation_dismiss_retries = 0;
 }
@@ -85,12 +86,19 @@ bool BlackFlowRoutingTaskPlugin::_run()
                                     m_session->page_context()->stage == PageExecutionStage::Resolved &&
                                     m_session->transaction() != nullptr &&
                                     m_session->transaction()->stage() == MoveTransactionStage::PageResolved;
-        if (completed_page && !m_page_recovery_attempted) {
-            m_page_recovery_attempted = true;
+        if ((completed_page && !m_page_recovery_attempted) || m_map_recovery_attempts < MaxMapRecoveryAttempts) {
+            if (completed_page) {
+                m_page_recovery_attempted = true;
+            }
+            ++m_map_recovery_attempts;
+            LogWarn << __FUNCTION__ << "BlackFlow map rebuild needs recovery; routing to RecoverMap-Enter"
+                    << "attempt" << m_map_recovery_attempts << "of" << MaxMapRecoveryAttempts << "completed_page"
+                    << completed_page;
             Task.set_task_base("BlackFlow@Roguelike@RoutingAction", "BlackFlow@Roguelike@RecoverMap-Enter");
         }
         else {
             m_page_recovery_attempted = false;
+            m_map_recovery_attempts = 0;
             m_session->fail("map_rebuild_failed", cycle.error, FailureDisposition::RestartRun);
             Task.set_task_base("BlackFlow@Roguelike@RoutingAction", "BlackFlow@Roguelike@StrategyTerminated-Enter");
         }
@@ -130,6 +138,7 @@ bool BlackFlowRoutingTaskPlugin::_run()
     if (cycle.status == RoutingCycleStatus::InventoryCleaned) {
         m_replan_current_map = false;
         m_move_confirmation_dismiss_retries = 0;
+        m_map_recovery_attempts = 0;
         LogInfo << "BlackFlow inventory | event=routing_resumed_after_cleanup";
         Task.set_task_base("BlackFlow@Roguelike@RoutingAction", "BlackFlow@Roguelike@MapPrepare");
         report_outputs();
@@ -155,6 +164,7 @@ bool BlackFlowRoutingTaskPlugin::_run()
     if (cycle.status == RoutingCycleStatus::MoveCommittedToMap) {
         m_replan_current_map = false;
         m_move_confirmation_dismiss_retries = 0;
+        m_map_recovery_attempts = 0;
         Task.set_task_base("BlackFlow@Roguelike@RoutingAction", "BlackFlow@Roguelike@MapPrepare");
         report_outputs();
         return true;

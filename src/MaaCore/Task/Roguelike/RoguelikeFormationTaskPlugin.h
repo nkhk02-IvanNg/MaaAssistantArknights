@@ -16,6 +16,7 @@ public:
     virtual ~RoguelikeFormationTaskPlugin() override = default;
 
     virtual bool verify(AsstMsg msg, const json::value& details) const override;
+    virtual void reset_in_run_variables() override;
 
 protected:
     virtual bool _run() override;
@@ -24,6 +25,7 @@ protected:
     bool analyze();
     bool select(RoguelikeFormationImageAnalyzer::FormationOper oper);
     void swipe_to_first_page();
+    void swipe_to_first_page_thorough();
     void scan_oper();
 
 private:
