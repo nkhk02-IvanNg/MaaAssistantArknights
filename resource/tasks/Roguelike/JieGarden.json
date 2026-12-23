@@ -156,6 +156,7 @@
     "JieGarden@Roguelike@ContinueResume": {
         "Doc": "界园继续进行中的探索而不放弃",
         "baseTask": "JieGarden@Roguelike@Continue",
+        "template": "JieGarden@Roguelike@Continue.png",
         "next": [
             "JieGarden@Roguelike@MissionFailedFlag2",
             "JieGarden@Roguelike@NextLevel#next",

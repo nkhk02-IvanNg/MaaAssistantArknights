@@ -152,6 +152,7 @@
     "Sarkaz@Roguelike@ContinueResume": {
         "Doc": "萨卡兹继续进行中的探索而不放弃",
         "baseTask": "Sarkaz@Roguelike@Continue",
+        "template": "Sarkaz@Roguelike@Continue.png",
         "next": [
             "Sarkaz@Roguelike@MissionFailedFlag2",
             "Sarkaz@Roguelike@NextLevel#next",

@@ -253,6 +253,7 @@
     "Sami@Roguelike@ContinueResume": {
         "Doc": "萨米继续进行中的探索而不放弃",
         "baseTask": "Sami@Roguelike@Continue",
+        "template": "Sami@Roguelike@Continue.png",
         "next": [
             "Sami@Roguelike@ContinueResumeClick",
             "Sami@Roguelike@MissionFailedFlag2",

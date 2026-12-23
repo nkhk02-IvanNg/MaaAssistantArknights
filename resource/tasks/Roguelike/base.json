@@ -577,6 +577,7 @@
     "Roguelike@ContinueResume": {
         "Doc": "继续进行中的探索而不放弃",
         "baseTask": "Roguelike@Continue",
+        "template": "empty.png",
         "next": [
             "Roguelike@MissionFailedFlag2",
             "Roguelike@NextLevel#next",

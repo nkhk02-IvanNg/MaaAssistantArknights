@@ -41,6 +41,7 @@
     "Phantom@Roguelike@ContinueResume": {
         "Doc": "傀影继续进行中的探索而不放弃",
         "baseTask": "Phantom@Roguelike@Continue",
+        "template": "Phantom@Roguelike@Continue.png",
         "next": [
             "Phantom@Roguelike@MissionFailedFlag2",
             "Phantom@Roguelike@NextLevel#next",

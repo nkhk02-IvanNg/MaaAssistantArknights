@@ -167,6 +167,7 @@
     "BlackFlow@Roguelike@ContinueResume": {
         "Doc": "黑流树海继续进行中的探索并经由NextLevel识别当前层数",
         "baseTask": "BlackFlow@Roguelike@Continue",
+        "template": "BlackFlow@Roguelike@Continue.png",
         "next": [
             "BlackFlow@Roguelike@MissionFailedFlag2",
             "BlackFlow@Roguelike@NextLevel-Enter"

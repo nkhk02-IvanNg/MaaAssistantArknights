@@ -98,6 +98,7 @@
     "Mizuki@Roguelike@ContinueResume": {
         "Doc": "水月继续进行中的探索而不放弃",
         "baseTask": "Mizuki@Roguelike@Continue",
+        "template": "Mizuki@Roguelike@Continue.png",
         "next": [
             "Mizuki@Roguelike@MissionFailedFlag2",
             "Mizuki@Roguelike@NextLevel#next",
