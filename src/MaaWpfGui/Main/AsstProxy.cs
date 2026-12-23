@@ -979,14 +979,18 @@ public class AsstProxy
                 break;
 
             case AsstMsg.TaskChainStart:
+                RunningState.Instance.NotifyOutputActivity();
                 Instances.TaskQueueViewModel.Running = true;
                 _lastFacilityCardKey = null; // 新任务链开始，上一链的设施卡片标识不再有效
+                goto case AsstMsg.TaskChainExtraInfo; // fallthrough
+            case AsstMsg.TaskChainCompleted:
+                RunningState.Instance.NotifyOutputActivity();
+                Instances.TaskQueueViewModel.Running = false;
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
             case AsstMsg.AllTasksCompleted:
             case AsstMsg.AsyncCallInfo:
             case AsstMsg.Destroyed:
             case AsstMsg.TaskChainError:
-            case AsstMsg.TaskChainCompleted:
             case AsstMsg.TaskChainStopped:
                 Instances.TaskQueueViewModel.Running = false;
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
@@ -994,9 +998,11 @@ public class AsstProxy
                 ProcTaskChainMsg(msg, details);
                 break;
 
-            case AsstMsg.SubTaskError:
             case AsstMsg.SubTaskStart:
             case AsstMsg.SubTaskCompleted:
+                RunningState.Instance.NotifyOutputActivity();
+                goto case AsstMsg.SubTaskExtraInfo;
+            case AsstMsg.SubTaskError:
             case AsstMsg.SubTaskExtraInfo:
                 ProcSubTaskMsg(msg, details);
                 try
@@ -1157,6 +1163,12 @@ public class AsstProxy
                 Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("Asst.Connection.ReconnectFailed"), UiLogColor.Error);
                 if (_runningState.GetIdle())
                 {
+                    break;
+                }
+
+                if (_runningState.Owner == RunOwner.TaskQueue && SettingsViewModel.GameSettings.AutoRestartEmulatorOnError)
+                {
+                    _ = Instances.TaskQueueViewModel.TriggerAutoRecoveryAsync("disconnect");
                     break;
                 }
 
@@ -1545,6 +1557,14 @@ public class AsstProxy
                     {
                         Instances.NotificationService.Notify(NotificationSource.TaskQueue, new(NotificationKind.TaskError, log, log),
                             UiLogColor.Error, display: DisplayErrorLog);
+
+                        if (taskChain == "StartUp"
+                            && _runningState.Owner == RunOwner.TaskQueue
+                            && (SettingsViewModel.GameSettings.FailFastOnStartUpError
+                                || SettingsViewModel.GameSettings.AutoRestartEmulatorOnError))
+                        {
+                            _ = Instances.TaskQueueViewModel.HandleStartUpFailureAsync();
+                        }
                     }
 
                     break;

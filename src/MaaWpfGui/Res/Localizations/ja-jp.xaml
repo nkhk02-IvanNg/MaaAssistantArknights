@@ -2026,6 +2026,17 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="TaskQueue.Annihilation.Mode">殲滅作戦</system:String>
     <system:String x:Key="TaskQueue.Annihilation.Stage">殲滅ステージ</system:String>
     <system:String x:Key="TaskQueue.Annihilation.UseCustom">カスタム{key=TaskQueue.Annihilation.Stage}</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator">異常時にエミュレーターを自動再起動して再試行</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator.Tip">接続失敗、 ｢起動｣ エラー、切断、または停滞タイムアウト時に、対象エミュレーターを再起動してキューを再実行します（MuMu は対象インスタンスのみ再起動）。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp">｢起動｣ 失敗時にキューを即座に中止</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp.Tip">｢起動｣ が失敗した後に残りのタスクを空実行してエラーにするのを防ぎます。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries">自動再起動の最大再試行回数</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries.Tip">1 回のタスクキュー実行でエミュレーターを自動再起動する最大回数です。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartFailed">エミュレーターの自動再起動に失敗したため、復旧を中止しました。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartSuccess">エミュレーターが再起動しました。タスクキューを再試行します…</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RetriesExhausted">自動再起動の上限（{0} 回）に達したため、タスクキューを停止しました。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.StartUpFailFastLog">｢起動｣ に失敗したため、後続タスクを即座に中止しました。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.TriggerLog">異常を検出しました（{0}）。自動再起動復旧を実行します（{1}/{2}）…</system:String>
     <system:String x:Key="TaskQueue.AutoReloadResource">リソースを自動リロード</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor1">1階をすべて購入</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor2HeadhuntingPermit">2階のスカウト券</system:String>

@@ -65,11 +65,18 @@ public partial class RuntimeSettings : NotifyPropertyChangedWithValue, IJsonOnDe
 
     public bool RunDurationLimitExecutePostActions { get; set; } = true;
 
+    public bool FailFastOnStartUpError { get; set; } = true;
+
+    public bool AutoRestartEmulatorOnError { get; set; } = true;
+
+    public int AutoRestartMaxRetries { get; set; } = 2;
+
     public void OnDeserialized()
     {
         // 一次性配置迁移：旧配置缺少开关字段（反序列化后为 null），按是否已有脚本路径决定初始值
         EnablePreRunScript ??= !string.IsNullOrWhiteSpace(PreRunScript);
         EnablePostRunScript ??= !string.IsNullOrWhiteSpace(PostRunScript);
         RunDurationLimitMinutes = Math.Clamp(RunDurationLimitMinutes, 1, GameSettingsUserControlModel.TimeoutMaxMinutes);
+        AutoRestartMaxRetries = Math.Clamp(AutoRestartMaxRetries, 0, 10);
     }
 }

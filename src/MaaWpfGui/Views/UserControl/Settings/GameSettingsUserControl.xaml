@@ -243,5 +243,50 @@
             IsChecked="{Binding RunDurationLimitExecutePostActions}"
             IsEnabled="{Binding Run.Idle, Source={x:Static ui_vms:TaskQueueViewModel.TaskSettingDataContext}}"
             Visibility="{c:Binding RunDurationLimitActive}" />
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Orientation="Horizontal">
+            <CheckBox
+                Margin="20,10,0,10"
+                VerticalAlignment="Center"
+                Content="{DynamicResource TaskQueue.AutoRecovery.FailFastOnStartUp}"
+                IsChecked="{Binding FailFastOnStartUpError}" />
+            <controls:TooltipBlock
+                Margin="0,10"
+                VerticalAlignment="Center"
+                TooltipText="{DynamicResource TaskQueue.AutoRecovery.FailFastOnStartUp.Tip}" />
+        </StackPanel>
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Orientation="Horizontal">
+            <CheckBox
+                Margin="20,10,0,10"
+                VerticalAlignment="Center"
+                Content="{DynamicResource TaskQueue.AutoRecovery.AutoRestartEmulator}"
+                IsChecked="{Binding AutoRestartEmulatorOnError}" />
+            <controls:TooltipBlock
+                Margin="0,10"
+                VerticalAlignment="Center"
+                TooltipText="{DynamicResource TaskQueue.AutoRecovery.AutoRestartEmulator.Tip}" />
+        </StackPanel>
+        <StackPanel
+            HorizontalAlignment="Center"
+            Orientation="Horizontal"
+            Visibility="{c:Binding AutoRestartEmulatorOnError}">
+            <hc:NumericUpDown
+                Margin="5"
+                hc:InfoElement.Title="{DynamicResource TaskQueue.AutoRecovery.MaxRetries}"
+                hc:TitleElement.TitlePlacement="Left"
+                InputMethod.IsInputMethodEnabled="False"
+                Maximum="10"
+                Minimum="0"
+                Value="{Binding AutoRestartMaxRetries}" />
+            <controls:TooltipBlock
+                Margin="0,10"
+                VerticalAlignment="Center"
+                TooltipText="{DynamicResource TaskQueue.AutoRecovery.MaxRetries.Tip}" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

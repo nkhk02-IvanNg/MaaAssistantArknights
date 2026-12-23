@@ -2023,6 +2023,17 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="TaskQueue.Annihilation.Mode">剿灭模式</system:String>
     <system:String x:Key="TaskQueue.Annihilation.Stage">剿灭关卡</system:String>
     <system:String x:Key="TaskQueue.Annihilation.UseCustom">自定义{key=TaskQueue.Annihilation.Stage}</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator">异常时自动重启模拟器并重试</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator.Tip">在连接失败、 ｢开始唤醒｣ 出错、游戏断连或任务停滞超时时，自动重启当前模拟器实例并重跑队列（MuMu 仅重启当前绑定实例）。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp">｢开始唤醒｣ 失败时立即中止队列</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp.Tip">避免 ｢开始唤醒｣ 失败后继续空跑并报错其余所有任务。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries">自动重启最大重试次数</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries.Tip">单轮任务队列最多自动重启模拟器的次数。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartFailed">模拟器自动重启失败，已中止自动恢复。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartSuccess">模拟器已重启并就绪，正在重试任务队列……</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RetriesExhausted">自动重启次数已达上限（{0} 次），已停止任务队列。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.StartUpFailFastLog">｢开始唤醒｣ 失败，已快速中止后续任务。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.TriggerLog">检测到异常（{0}），正在执行第 {1}/{2} 次自动重启恢复……</system:String>
     <system:String x:Key="TaskQueue.AutoReloadResource">自动重载资源</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor1">第一层全部购买</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor2HeadhuntingPermit">第二层寻访凭证</system:String>

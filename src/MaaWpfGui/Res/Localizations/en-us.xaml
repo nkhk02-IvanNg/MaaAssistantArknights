@@ -2023,6 +2023,17 @@ Are you sure you want to disable the update progress window?</system:String>
     <system:String x:Key="TaskQueue.Annihilation.Mode">Annihilation Mode</system:String>
     <system:String x:Key="TaskQueue.Annihilation.Stage">Annihilation Stage</system:String>
     <system:String x:Key="TaskQueue.Annihilation.UseCustom">Custom {key=TaskQueue.Annihilation.Stage}</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator">Auto-restart emulator and retry on error</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator.Tip">On connection failure, StartUp error, disconnect, or stall timeout, restart the bound emulator instance (MuMu only restarts the target instance) and retry the queue.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp">Abort queue immediately on StartUp error</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp.Tip">Prevents remaining tasks from running and failing after StartUp fails.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries">Max auto-restart retries</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries.Tip">Maximum number of automatic emulator restarts per queue run.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartFailed">Auto-restart failed; stopping recovery.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartSuccess">Emulator restarted and ready. Retrying task queue...</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RetriesExhausted">Auto-restart retry limit ({0}) reached; stopping task queue.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.StartUpFailFastLog">StartUp failed; aborting remaining tasks.</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.TriggerLog">Detected issue ({0}); running auto-restart recovery ({1}/{2})...</system:String>
     <system:String x:Key="TaskQueue.AutoReloadResource">Auto Reload Resource</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor1">Buy everything on the 1st floor</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor2HeadhuntingPermit">Headhunting Permits on the 2nd floor</system:String>

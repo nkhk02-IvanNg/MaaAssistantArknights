@@ -353,6 +353,40 @@ public class GameSettingsUserControlModel : PropertyChangedBase
         }
     } = ConfigFactory.CurrentConfig.Gui.RuntimeSettings.RunDurationLimitExecutePostActions;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether ｢开始唤醒｣ 失败时立即中止当前任务队列，避免后续任务空跑报错。
+    /// </summary>
+    public bool FailFastOnStartUpError
+    {
+        get; set {
+            SetAndNotify(ref field, value);
+            ConfigFactory.CurrentConfig.Gui.RuntimeSettings.FailFastOnStartUpError = value;
+        }
+    } = ConfigFactory.CurrentConfig.Gui.RuntimeSettings.FailFastOnStartUpError;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether 遇到 ｢开始唤醒｣ 失败、连接断开或任务停滞时自动重启模拟器并重试队列。
+    /// </summary>
+    public bool AutoRestartEmulatorOnError
+    {
+        get; set {
+            SetAndNotify(ref field, value);
+            ConfigFactory.CurrentConfig.Gui.RuntimeSettings.AutoRestartEmulatorOnError = value;
+        }
+    } = ConfigFactory.CurrentConfig.Gui.RuntimeSettings.AutoRestartEmulatorOnError;
+
+    /// <summary>
+    /// Gets or sets 自动重启模拟器的最大重试次数。
+    /// </summary>
+    public int AutoRestartMaxRetries
+    {
+        get; set {
+            value = value.Clamp(0, 10);
+            SetAndNotify(ref field, value);
+            ConfigFactory.CurrentConfig.Gui.RuntimeSettings.AutoRestartMaxRetries = value;
+        }
+    } = ConfigFactory.CurrentConfig.Gui.RuntimeSettings.AutoRestartMaxRetries;
+
     #endregion 任务超时
 
     /// <summary>

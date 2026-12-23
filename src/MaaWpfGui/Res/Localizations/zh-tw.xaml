@@ -2023,6 +2023,17 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="TaskQueue.Annihilation.Mode">剿滅模式</system:String>
     <system:String x:Key="TaskQueue.Annihilation.Stage">剿滅關卡</system:String>
     <system:String x:Key="TaskQueue.Annihilation.UseCustom">自訂{key=TaskQueue.Annihilation.Stage}</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator">異常時自動重啟模擬器並重試</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.AutoRestartEmulator.Tip">在連線失敗、 ｢開始喚醒｣ 出錯、遊戲斷線或任務停滯逾時時，自動重啟目前模擬器實例並重跑佇列（MuMu 僅重啟目前綁定實例）。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp">｢開始喚醒｣ 失敗時立即中止佇列</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.FailFastOnStartUp.Tip">避免 ｢開始喚醒｣ 失敗後繼續空跑並報錯其餘所有任務。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries">自動重啟最大重試次數</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.MaxRetries.Tip">單輪任務佇列最多自動重啟模擬器的次數。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartFailed">模擬器自動重啟失敗，已中止自動恢復。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RestartSuccess">模擬器已重啟並就緒，正在重試任務佇列……</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.RetriesExhausted">自動重啟次數已達上限（{0} 次），已停止任務佇列。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.StartUpFailFastLog">｢開始喚醒｣ 失敗，已快速中止後續任務。</system:String>
+    <system:String x:Key="TaskQueue.AutoRecovery.TriggerLog">偵測到異常（{0}），正在執行第 {1}/{2} 次自動重啟恢復……</system:String>
     <system:String x:Key="TaskQueue.AutoReloadResource">自動重新載入資源</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor1">第一層全部購買</system:String>
     <system:String x:Key="TaskQueue.Award.GreenTicketFloor2HeadhuntingPermit">第二層尋訪憑證</system:String>

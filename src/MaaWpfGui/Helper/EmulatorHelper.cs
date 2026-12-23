@@ -18,6 +18,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using MaaWpfGui.Configuration.Factory;
 using MaaWpfGui.Constants.Enums;
 using MaaWpfGui.Extensions;
@@ -152,56 +154,7 @@ public class EmulatorHelper
         }
 
         int emuIndex = emuIndexOpt.Value;
-
-        // 尝试找到正在运行的模拟器进程
-        Process[] processes = Process.GetProcessesByName("MuMuNxDevice"); // 新版
-        if (processes.Length == 0)
-        {
-            processes = Process.GetProcessesByName("MuMuPlayer"); // 兼容旧版
-        }
-
-        if (processes.Length == 0)
-        {
-            return false;
-        }
-
-        ProcessModule? processModule;
-        try
-        {
-            processModule = processes[0].MainModule;
-        }
-        catch (Exception e)
-        {
-            _logger.Error(e, "Failed to get the main module of the emulator process");
-            return false;
-        }
-
-        string? emulatorExePath = processModule?.FileName;
-        if (emulatorExePath == null)
-        {
-            return false;
-        }
-
-        // 从 exe 路径回推安装目录
-        // 新版路径推导: nx_device\12.0\shell\MuMuNxDevice.exe → 上三级目录 = 安装目录
-        // 旧版路径推导: shell\MuMuPlayer.exe → 上一级目录 = 安装目录
-        var installPath = Path.GetFullPath(Path.GetFileName(emulatorExePath).Equals("MuMuNxDevice.exe", StringComparison.OrdinalIgnoreCase)
-            ? Path.Combine(Path.GetDirectoryName(emulatorExePath)!, @"..\..\..")
-            : Path.Combine(Path.GetDirectoryName(emulatorExePath)!, ".."));
-
-        // 新旧路径分别尝试 MuMuManager.exe
-        string newConsolePath = Path.Combine(installPath, @"nx_main\MuMuManager.exe");
-        string oldConsolePath = Path.Combine(installPath, @"shell\MuMuManager.exe");
-
-        string? consolePath = null;
-        if (File.Exists(newConsolePath))
-        {
-            consolePath = newConsolePath;
-        }
-        else if (File.Exists(oldConsolePath))
-        {
-            consolePath = oldConsolePath;
-        }
+        string? consolePath = FindMuMuManagerPath();
 
         if (consolePath != null)
         {
@@ -702,24 +655,236 @@ public class EmulatorHelper
             }
         }
 
-        // 回退：从用户配置的 MuMu 安装路径查找
+        // 回退 1：从用户配置的 MuMu 附加安装路径查找
         string? configuredPath = SettingsViewModel.ConnectSettings.ExtraConfig is MuMu12Extra mumu ? mumu.EmulatorPath : null;
-        if (!string.IsNullOrEmpty(configuredPath) && Directory.Exists(configuredPath))
+        if (ResolveMuMuManagerFromPath(configuredPath) is { } extraConsolePath)
         {
-            string newConsolePath = Path.Combine(configuredPath, @"nx_main\MuMuManager.exe");
-            if (File.Exists(newConsolePath))
-            {
-                return newConsolePath;
-            }
+            return extraConsolePath;
+        }
 
-            string oldConsolePath = Path.Combine(configuredPath, @"shell\MuMuManager.exe");
-            if (File.Exists(oldConsolePath))
-            {
-                return oldConsolePath;
-            }
+        // 回退 2：从启动设置中的模拟器路径查找
+        string? startEmulatorPath = SettingsViewModel.StartSettings.EmulatorPath;
+        if (ResolveMuMuManagerFromPath(startEmulatorPath) is { } startConsolePath)
+        {
+            return startConsolePath;
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 从给定的 MuMu 文件或目录路径解析 <c>MuMuManager.exe</c> 路径。
+    /// </summary>
+    /// <param name="candidatePath">目录或可执行文件路径。</param>
+    /// <returns>找到的 <c>MuMuManager.exe</c> 完整路径，未找到返回 null。</returns>
+    private static string? ResolveMuMuManagerFromPath(string? candidatePath)
+    {
+        if (string.IsNullOrWhiteSpace(candidatePath))
+        {
+            return null;
+        }
+
+        candidatePath = candidatePath.Trim().Trim('"');
+        if (File.Exists(candidatePath))
+        {
+            if (Path.GetFileName(candidatePath).Equals("MuMuManager.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                return candidatePath;
+            }
+
+            string? dir = Path.GetDirectoryName(candidatePath);
+            if (dir != null)
+            {
+                string[] baseCandidates =
+                [
+                    dir,
+                    Path.GetFullPath(Path.Combine(dir, "..")),
+                    Path.GetFullPath(Path.Combine(dir, @"..\..\..")),
+                ];
+                foreach (var baseDir in baseCandidates)
+                {
+                    if (ResolveMuMuManagerFromDirectory(baseDir) is { } found)
+                    {
+                        return found;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        return Directory.Exists(candidatePath) ? ResolveMuMuManagerFromDirectory(candidatePath) : null;
+    }
+
+    private static string? ResolveMuMuManagerFromDirectory(string installDir)
+    {
+        string newConsolePath = Path.Combine(installDir, @"nx_main\MuMuManager.exe");
+        if (File.Exists(newConsolePath))
+        {
+            return newConsolePath;
+        }
+
+        string oldConsolePath = Path.Combine(installDir, @"shell\MuMuManager.exe");
+        return File.Exists(oldConsolePath) ? oldConsolePath : null;
+    }
+
+    /// <summary>
+    /// 判断当前连接配置是否支持通过 <c>MuMuManager.exe</c> 精准重启指定 MuMu 实例。
+    /// </summary>
+    /// <returns>是否支持自动重启 MuMu 实例。</returns>
+    public static bool CanRestartMuMuEmulator()
+    {
+        if (SettingsViewModel.ConnectSettings.ConnectConfig != ConnectConfig.MuMuEmulator12)
+        {
+            return false;
+        }
+
+        string address = SettingsViewModel.ConnectSettings.ConnectAddress;
+        return GetMuMuIndex(address) is not null && FindMuMuManagerPath() is not null;
+    }
+
+    /// <summary>
+    /// 仅关闭并重新启动当前连接地址对应的 MuMu 模拟器实例，不会影响其他实例。
+    /// </summary>
+    /// <param name="cancellationToken">用于中止重启等待的取消令牌。</param>
+    /// <returns>重启并等到 Android 系统就绪是否成功。</returns>
+    public static async Task<bool> RestartMuMuEmulatorAsync(CancellationToken cancellationToken = default)
+    {
+        Instances.AsstProxy.Connected = false;
+
+        string address = SettingsViewModel.ConnectSettings.ConnectAddress;
+        if (GetMuMuIndex(address) is not { } emuIndex)
+        {
+            _logger.Warning("Cannot restart MuMu: failed to resolve instance index for {Address}", address);
+            return false;
+        }
+
+        string? consolePath = FindMuMuManagerPath();
+        if (consolePath is null)
+        {
+            _logger.Warning("Cannot restart MuMu: MuMuManager.exe not found");
+            return false;
+        }
+
+        try
+        {
+            _logger.Information("Restarting MuMu instance {EmuIndex} via {ConsolePath}", emuIndex, consolePath);
+            if (!RunMuMuControlCommand(consolePath, $"control -v {emuIndex} shutdown", 8000))
+            {
+                _logger.Warning("MuMu shutdown command timed out for instance {EmuIndex}, trying window kill", emuIndex);
+                KillEmulatorByWindow();
+            }
+
+            // 等待实例进程完全退出（最长 16 秒）
+            bool exited = false;
+            for (int i = 0; i < 8; i++)
+            {
+                await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+                if (QueryMuMuInstanceState(consolePath, emuIndex) is { ProcessStarted: false })
+                {
+                    exited = true;
+                    break;
+                }
+            }
+
+            if (!exited)
+            {
+                _logger.Warning("MuMu instance {EmuIndex} process still running after shutdown wait, proceeding with launch", emuIndex);
+            }
+
+            if (!RunMuMuControlCommand(consolePath, $"control -v {emuIndex} launch", 10_000))
+            {
+                _logger.Error("MuMu launch command failed or timed out for instance {EmuIndex}", emuIndex);
+                return false;
+            }
+
+            int waitSeconds = Math.Max(SettingsViewModel.StartSettings.EmulatorWaitSeconds, 30);
+            int maxPolls = (waitSeconds + 1) / 2;
+            bool started = false;
+            for (int i = 0; i < maxPolls; i++)
+            {
+                await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+                if (QueryMuMuInstanceState(consolePath, emuIndex) is { AndroidStarted: true })
+                {
+                    started = true;
+                    break;
+                }
+            }
+
+            if (!started)
+            {
+                _logger.Error("MuMu instance {EmuIndex} did not reach Android started state within {WaitSeconds}s", emuIndex, waitSeconds);
+                return false;
+            }
+
+            // 给 ADB 服务与系统桌面的就绪留出缓冲时间
+            await Task.Delay(3000, cancellationToken).ConfigureAwait(false);
+            _logger.Information("MuMu instance {EmuIndex} restarted successfully", emuIndex);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Information("MuMu restart cancelled for instance {EmuIndex}", emuIndex);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Unexpected error while restarting MuMu instance {EmuIndex}", emuIndex);
+            return false;
+        }
+    }
+
+    private static bool RunMuMuControlCommand(string consolePath, string arguments, int timeoutMs)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(consolePath) {
+                Arguments = arguments,
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            });
+            return process != null && process.WaitForExit(timeoutMs);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "Failed to run MuMu command: {Arguments}", arguments);
+            return false;
+        }
+    }
+
+    private static (bool ProcessStarted, bool AndroidStarted)? QueryMuMuInstanceState(string consolePath, int emuIndex)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(consolePath) {
+                Arguments = $"info -v {emuIndex}",
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+            if (process == null)
+            {
+                return null;
+            }
+
+            string output = process.StandardOutput.ReadToEnd();
+            if (!process.WaitForExit(5000) || string.IsNullOrWhiteSpace(output))
+            {
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(output);
+            var root = doc.RootElement;
+            bool processStarted = root.TryGetProperty("is_process_started", out var procProp) && procProp.GetBoolean();
+            bool androidStarted = root.TryGetProperty("is_android_started", out var androidProp) && androidProp.GetBoolean();
+            return (processStarted, androidStarted);
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug(ex, "Failed to query MuMu instance {EmuIndex} state", emuIndex);
+            return null;
+        }
     }
 
     /// <summary>
