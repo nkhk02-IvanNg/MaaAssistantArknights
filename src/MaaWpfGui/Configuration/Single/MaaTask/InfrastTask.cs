@@ -49,6 +49,16 @@ public class InfrastTask : BaseTask, IJsonOnDeserialized
     public int DormThreshold { get; set; } = 30;
 
     /// <summary>
+    /// Gets or sets a value indicating whether 按设施独立设置心情阈值（仅常规模式生效）。
+    /// </summary>
+    public bool UseFacilityThresholds { get; set; }
+
+    /// <summary>
+    /// Gets or sets 各设施独立心情阈值（0–100）。
+    /// </summary>
+    public Dictionary<string, int> FacilityThresholds { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets a value indicating whether 宿舍空位补信赖
     /// </summary>
     public bool DormTrustEnabled { get; set; } = true;

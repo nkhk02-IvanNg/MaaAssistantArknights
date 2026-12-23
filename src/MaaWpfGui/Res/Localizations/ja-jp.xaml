@@ -1367,6 +1367,8 @@ DEBUGディレクトリに保存される画像には数量制限があり、超
     <system:String x:Key="Infrast.Drones.SyntheticJade">貿易所-合成玉</system:String>
     <system:String x:Key="Infrast.FacilitySelection">交代対象施設</system:String>
     <system:String x:Key="Infrast.FacilitySelection.Tip" xml:space="preserve">｢{key=Infrast.Mode.Normal}｣ では交代順序はアルゴリズムが自動的に決定します。ここでは処理する施設の種類を選択するのみで、順序は反映されません。&#10;交代順序をカスタマイズしたい場合は ｢{key=Infrast.Mode.Custom}｣ をご利用ください。</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable">施設ごとに体力しきい値を設定</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable.Tip">有効にすると施設ごとに交代しきい値（0–100%）を個別指定できます。未指定の施設は全体設定を使用します。</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery">フィアメッタの体力回復を有効化</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery.Tip">有効にすると、交代開始時に回復対象と体力が全快のフィアメッタを宿舎に入れて体力を交換し、その後フィアメッタは宿舎で回復します。</system:String>
     <system:String x:Key="Infrast.Fiammetta.Target.Closure">クロージャ</system:String>
@@ -1386,6 +1388,8 @@ DEBUGディレクトリに保存される画像には数量制限があり、超
     <system:String x:Key="Infrast.Fiammetta.Targets.Tip">理論上はシャマレとテキーラを回復対象にすると007が可能ですが、自動交代では実現が難しいため、シャマレとテキーラの選択は推奨しません。</system:String>
     <system:String x:Key="Infrast.Mode">インフラモード</system:String>
     <system:String x:Key="Infrast.Mode.Custom">カスタムされた基地構成</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly">簡易モード（回収のみ）</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly.Tip">信頼度・製造物・注文・回収物を取得し、ドローン消費と応接室の手がかり処理のみ行い、交代や一括シフトは行いません。</system:String>
     <system:String x:Key="Infrast.Mode.Normal">通常モード</system:String>
     <system:String x:Key="Infrast.Mode.Rotation">一括シフト休暇</system:String>
     <system:String x:Key="Infrast.Mode.Rotation.Requirement">一括シフト休暇を使用する前に、ゲーム内で{key=Game.Operator}のシフト編成を手動で設定してください</system:String>

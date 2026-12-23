@@ -1364,6 +1364,8 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="Infrast.Drones.SyntheticJade">貿易站-合成玉</system:String>
     <system:String x:Key="Infrast.FacilitySelection">換班設施</system:String>
     <system:String x:Key="Infrast.FacilitySelection.Tip" xml:space="preserve">｢{key=Infrast.Mode.Normal}｣ 下換班順序由演算法統一安排，此處僅選擇需要換班的設施類別，列表順序不生效。&#10;若需自訂換班順序，請使用 ｢{key=Infrast.Mode.Custom}｣。</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable">依設施獨立設定心情閾值</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable.Tip">開啟後可分別為各設施指定換班心情閾值（0–100%），未設定的設施回退至全域閾值。</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery">啟用菲亞梅塔心情恢復</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery.Tip">開啟後，換班開始時會將恢復目標與滿心情的菲亞梅塔放入宿舍互換心情，菲亞梅塔隨後留在宿舍恢復心情。</system:String>
     <system:String x:Key="Infrast.Fiammetta.Target.Closure">可露希爾</system:String>
@@ -1383,6 +1385,8 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="Infrast.Fiammetta.Targets.Tip">雖然理論上恢復巫戀和龍舌蘭可以 007，但自動換班情況下難以實現，因此不推薦選擇恢復巫戀和龍舌蘭</system:String>
     <system:String x:Key="Infrast.Mode">基建模式</system:String>
     <system:String x:Key="Infrast.Mode.Custom">自訂基建排班</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly">極簡模式（僅收菜）</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly.Tip">僅收取信賴、製造產物、訂單與回收產物，消耗無人機並處理會客室線索，不進行幹員換班或觸發遊戲內隊列輪換。</system:String>
     <system:String x:Key="Infrast.Mode.Normal">一般模式</system:String>
     <system:String x:Key="Infrast.Mode.Rotation">隊列輪換</system:String>
     <system:String x:Key="Infrast.Mode.Rotation.Requirement">使用隊列輪換需提前在遊戲中設定好隊列</system:String>

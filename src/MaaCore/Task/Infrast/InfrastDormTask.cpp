@@ -263,10 +263,19 @@ bool asst::InfrastDormTask::fill_dorm_slots()
     size_t num_of_selected = m_is_custom ? current_room_config().selected : 0;
     size_t num_of_fulltrust = 0;
     bool fill_remaining_slots = false;
+    constexpr int MaxSwipeTimes = 40;
+    int swipe_times = 0;
+    int unchanged_pages = 0;
+    std::string prev_page_sig;
 
     while (num_of_selected < max_num_of_opers()) {
         if (need_exit()) {
             return false;
+        }
+        if (swipe_times >= MaxSwipeTimes || unchanged_pages >= 2) {
+            LogWarn << __FUNCTION__ << "aborting fill_dorm_slots loop" << "swipe_times" << swipe_times
+                    << "unchanged_pages" << unchanged_pages << "selected" << num_of_selected;
+            break;
         }
         const auto image = ctrler()->get_image();
         InfrastOperImageAnalyzer oper_analyzer(image);
@@ -279,6 +288,18 @@ bool asst::InfrastDormTask::fill_dorm_slots()
         }
         oper_analyzer.sort_by_mood();
         const auto& opers = oper_analyzer.get_result();
+        std::string cur_page_sig;
+        for (const auto& oper : opers) {
+            cur_page_sig += std::to_string(oper.rect.x) + "," + std::to_string(oper.rect.y) + "," +
+                            std::to_string(static_cast<int>(oper.mood_ratio * 100)) + "|";
+        }
+        if (!cur_page_sig.empty() && cur_page_sig == prev_page_sig) {
+            ++unchanged_pages;
+        }
+        else {
+            unchanged_pages = 0;
+            prev_page_sig = std::move(cur_page_sig);
+        }
         num_of_selected =
             (std::max)(num_of_selected,
                        static_cast<size_t>(std::ranges::count_if(opers, std::mem_fn(&infrast::Oper::selected))));
@@ -428,9 +449,12 @@ bool asst::InfrastDormTask::fill_dorm_slots()
 
         if (m_selection_phase == SelectionPhase::ResortForTrust) {
             advance_after_trust_sort();
+            prev_page_sig.clear();
+            unchanged_pages = 0;
         }
         else {
             swipe_of_operlist();
+            ++swipe_times;
         }
     }
 

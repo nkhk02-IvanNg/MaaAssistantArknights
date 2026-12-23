@@ -28,6 +28,7 @@ class InfrastTask final : public InterfaceTask
         Default = 0,
         Custom = 10'000,
         Rotation = 20'000,
+        HarvestOnly = 30'000,
     };
 
 public:

@@ -62,6 +62,11 @@ public class AsstInfrastTask : AsstBaseTask
     public double DormThreshold { get; set; }
 
     /// <summary>
+    /// Gets or sets 各设施独立心情阈值（0.0–1.0）。
+    /// </summary>
+    public Dictionary<string, double>? FacilityThresholds { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether 宿舍是否使用未进驻筛选标签
     /// </summary>
     public bool DormFilterNotStationedEnabled { get; set; }
@@ -142,6 +147,11 @@ public class AsstInfrastTask : AsstBaseTask
             ["use_abyssal_hunter"] = UseAbyssalHunter,
             ["mode"] = (int)Mode,
         };
+
+        if (FacilityThresholds is { Count: > 0 })
+        {
+            taskParams["facility_thresholds"] = JObject.FromObject(FacilityThresholds);
+        }
 
         if (Mode == InfrastMode.Custom)
         {

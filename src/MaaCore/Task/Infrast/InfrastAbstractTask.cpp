@@ -151,7 +151,8 @@ asst::GroupMatchResult asst::InfrastAbstractTask::match_operator_groups()
     if (opers.size() == 0) {
         LogInfo << __FUNCTION__ << "available operator for group is empty";
         std::vector<std::string> temp, pre_temp;
-        while (true) {
+        constexpr int MaxSwipeTimes = 40;
+        while (swipe_times < MaxSwipeTimes) {
             if (need_exit()) {
                 // need_exit 中止同走 RecogFailed：调用方以 need_exit 挡住回调与保持原样分支，
                 // 由后续选人循环开头的既有检查接管中止
@@ -814,7 +815,9 @@ bool asst::InfrastAbstractTask::select_custom_opers_by_role(bool is_dorm_order)
     if (!all_fallback_targets.empty()) {
         std::vector<std::string> pre_partial_result;
         bool pre_result_no_changes = false;
-        while (true) {
+        constexpr int MaxSwipeTimes = 40;
+        int swipe_times = 0;
+        while (swipe_times < MaxSwipeTimes) {
             if (need_exit()) {
                 return false;
             }
@@ -836,6 +839,7 @@ bool asst::InfrastAbstractTask::select_custom_opers_by_role(bool is_dorm_order)
             }
             pre_partial_result = partial_result;
             swipe_of_operlist();
+            ++swipe_times;
         }
     }
 
@@ -856,7 +860,9 @@ bool asst::InfrastAbstractTask::select_custom_opers_by_role(bool is_dorm_order)
         std::vector<std::string> pre_partial_result;
         bool pre_result_no_changes = false;
         bool retried = false;
-        while (true) {
+        constexpr int MaxSwipeTimes = 40;
+        int swipe_times = 0;
+        while (swipe_times < MaxSwipeTimes) {
             if (need_exit()) {
                 return false;
             }
@@ -886,7 +892,10 @@ bool asst::InfrastAbstractTask::select_custom_opers_by_role(bool is_dorm_order)
             }
             pre_partial_result = partial_result;
             swipe_of_operlist();
+            ++swipe_times;
         }
+        stalled = true;
+        return true;
     };
 
     // 基建选人界面职业栏默认收起，进入职业分桶扫描前展开

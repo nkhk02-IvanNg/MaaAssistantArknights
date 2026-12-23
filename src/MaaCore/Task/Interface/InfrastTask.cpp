@@ -1,5 +1,8 @@
 #include "InfrastTask.h"
 
+#include <algorithm>
+#include <string_view>
+
 #include "Utils/Logger.hpp"
 
 #include "Status.h"
@@ -66,7 +69,7 @@ asst::InfrastTask::InfrastTask(const AsstCallback& callback, Assistant* inst) :
     m_dorm_task_ptr->set_prepare_phase(true);
     m_dorm_task_ptr_post->set_prepare_phase(false);
     m_assistant_change_task_ptr->set_ignore_error(true);
-    m_assistant_change_task_ptr->set_retry_times(0);
+    m_assistant_change_task_ptr->set_retry_times(1);
 
     m_subtasks.emplace_back(m_infrast_begin_task_ptr);
 }
@@ -91,9 +94,10 @@ bool asst::InfrastTask::set_params(const json::value& params)
                                                                                         m_trade_task_ptr,
                                                                                         m_reception_task_ptr };
 
+    const bool skip_shift = (mode == Mode::Rotation || mode == Mode::HarvestOnly);
     for (auto&& task : shift_tasks) {
         if (task) {
-            task->set_skip_shift(mode == Mode::Rotation);
+            task->set_skip_shift(skip_shift);
         }
     }
 
@@ -219,19 +223,29 @@ bool asst::InfrastTask::set_params(const json::value& params)
     }
 
     double threshold = params.get("threshold", 0.3);
+    const auto facility_thresholds = params.find<json::object>("facility_thresholds");
+    auto get_threshold = [&](std::string_view key) -> double {
+        if (facility_thresholds) {
+            if (auto val = facility_thresholds->find<double>(std::string(key))) {
+                return std::clamp(*val, 0.0, 1.0);
+            }
+        }
+        return threshold;
+    };
     m_info_task_ptr->set_mood_threshold(threshold);
-    m_mfg_task_ptr->set_mood_threshold(threshold);
-    m_trade_task_ptr->set_mood_threshold(threshold);
-    m_power_task_ptr->set_mood_threshold(threshold);
-    m_control_task_ptr->set_mood_threshold(threshold);
-    m_reception_task_ptr->set_mood_threshold(threshold);
-    m_office_task_ptr->set_mood_threshold(threshold);
-    m_processing_task_ptr->set_mood_threshold(threshold);
-    m_recycle_task_ptr->set_mood_threshold(threshold);
-    m_dorm_task_ptr->set_mood_threshold(threshold);
-    m_dorm_task_ptr_post->set_mood_threshold(threshold);
+    m_mfg_task_ptr->set_mood_threshold(get_threshold("Mfg"));
+    m_trade_task_ptr->set_mood_threshold(get_threshold("Trade"));
+    m_power_task_ptr->set_mood_threshold(get_threshold("Power"));
+    m_control_task_ptr->set_mood_threshold(get_threshold("Control"));
+    m_reception_task_ptr->set_mood_threshold(get_threshold("Reception"));
+    m_office_task_ptr->set_mood_threshold(get_threshold("Office"));
+    m_processing_task_ptr->set_mood_threshold(get_threshold("Processing"));
+    m_recycle_task_ptr->set_mood_threshold(get_threshold("Recycle"));
+    const double dorm_threshold = get_threshold("Dorm");
+    m_dorm_task_ptr->set_mood_threshold(dorm_threshold);
+    m_dorm_task_ptr_post->set_mood_threshold(dorm_threshold);
     // 训练室协助者候补同按生产类语义过滤低心情（低于阈值跳过）
-    m_training_task_ptr->set_mood_threshold(threshold);
+    m_training_task_ptr->set_mood_threshold(get_threshold("Training"));
 
     bool dorm_notstationed_enabled = params.get("dorm_notstationed_enabled", false);
     m_dorm_task_ptr->set_notstationed_enabled(dorm_notstationed_enabled);

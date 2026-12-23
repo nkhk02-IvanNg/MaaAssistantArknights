@@ -124,7 +124,7 @@
             <StackPanel
                 Margin="0"
                 d:Visibility="Visible"
-                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation',
+                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation and InfrastMode != taskQueue_vms:InfrastMode.HarvestOnly',
                                        Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
                 <StackPanel
                     Margin="0,5"
@@ -144,6 +144,76 @@
                     Maximum="100"
                     Minimum="0"
                     Value="{Binding DormThreshold}" />
+                <StackPanel
+                    Margin="0,4"
+                    Orientation="Horizontal"
+                    Visibility="{c:Binding 'InfrastMode == taskQueue_vms:InfrastMode.Normal',
+                                           Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
+                    <CheckBox Content="{DynamicResource Infrast.FacilityThresholds.Enable}" IsChecked="{Binding UseFacilityThresholds}" />
+                    <controls:TooltipBlock TooltipText="{DynamicResource Infrast.FacilityThresholds.Enable.Tip}" />
+                </StackPanel>
+                <UniformGrid
+                    Margin="0,4"
+                    Columns="2"
+                    Visibility="{c:Binding 'InfrastMode == taskQueue_vms:InfrastMode.Normal and UseFacilityThresholds',
+                                           Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Mfg"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding MfgThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Trade"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding TradeThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Power"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding PowerThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Control"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding ControlThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Reception"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding ReceptionThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Office"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding OfficeThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Dorm"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding DormFacilityThreshold}" />
+                    <hc:NumericUpDown
+                        Margin="2"
+                        hc:InfoElement.Title="Training"
+                        hc:TitleElement.TitlePlacement="Left"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{Binding TrainingThreshold}" />
+                </UniformGrid>
             </StackPanel>
             <StackPanel>
                 <StackPanel
@@ -230,13 +300,13 @@
                 d:Visibility="Visible"
                 Content="{DynamicResource Infrast.Dorm.TrustEnabled}"
                 IsChecked="{Binding DormTrustEnabled}"
-                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation',
+                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation and InfrastMode != taskQueue_vms:InfrastMode.HarvestOnly',
                                        Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}" />
             <StackPanel
                 Margin="0,10"
                 d:Visibility="Visible"
                 Orientation="Horizontal"
-                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation',
+                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.Rotation and InfrastMode != taskQueue_vms:InfrastMode.HarvestOnly',
                                        Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
                 <CheckBox MaxWidth="{c:Binding '220 - ActualWidth', ElementName=DormFilterNotStationedTipsTooltipBlock}" IsChecked="{c:Binding DormFilterNotStationedEnabled}">
                     <controls:TextBlock Text="{DynamicResource Infrast.Dorm.FilterNotStationed}" TextWrapping="Wrap" />

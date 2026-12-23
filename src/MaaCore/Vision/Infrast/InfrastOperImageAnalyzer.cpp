@@ -265,6 +265,16 @@ void asst::InfrastOperImageAnalyzer::skill_analyze()
             skill_rect.x += roi.x;
             skill_rect.y += roi.y;
 
+            // 放宽 2px 边缘容差，避免笑脸定位轻微偏移时裁切 36x36 技能图标
+            constexpr int SkillRoiMargin = 2;
+            const int clamped_x1 = (std::max)(0, skill_rect.x - SkillRoiMargin);
+            const int clamped_y1 = (std::max)(0, skill_rect.y - SkillRoiMargin);
+            const int clamped_x2 = (std::min)(m_image.cols, skill_rect.x + skill_rect.width + SkillRoiMargin);
+            const int clamped_y2 = (std::min)(m_image.rows, skill_rect.y + skill_rect.height + SkillRoiMargin);
+            if (clamped_x2 > clamped_x1 && clamped_y2 > clamped_y1) {
+                skill_rect = Rect(clamped_x1, clamped_y1, clamped_x2 - clamped_x1, clamped_y2 - clamped_y1);
+            }
+
 #ifdef ASST_DEBUG
             cv::rectangle(m_image_draw, make_rect<cv::Rect>(skill_rect), cv::Scalar(0, 255, 0), 2);
 #endif
@@ -283,7 +293,14 @@ void asst::InfrastOperImageAnalyzer::skill_analyze()
                 possible_skills.emplace_back(std::make_pair(skill, skill_analyzer.get_result()));
             }
             if (possible_skills.empty()) {
-                Log.error("skill has no recognition result");
+                if (i == 0) {
+                    LogWarn << __FUNCTION__ << "skill has no recognition result" << "facility" << m_facility
+                            << "slot" << i << "avg_bright" << avg[0];
+                }
+                else {
+                    LogDebug << __FUNCTION__ << "skill slot unmatched (likely empty or other facility)"
+                             << "facility" << m_facility << "slot" << i << "avg_bright" << avg[0];
+                }
                 continue;
             }
             // 可能的结果多于1个，只可能是同一个技能不同等级的结果

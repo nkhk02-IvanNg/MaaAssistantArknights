@@ -190,6 +190,82 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
         set => SetTaskConfig<InfrastTask>(t => t.DormThreshold == value, t => t.DormThreshold = value);
     }
 
+    public bool UseFacilityThresholds
+    {
+        get => GetTaskConfig<InfrastTask>().UseFacilityThresholds;
+        set => SetTaskConfig<InfrastTask>(t => t.UseFacilityThresholds == value, t => t.UseFacilityThresholds = value);
+    }
+
+    public int MfgThreshold
+    {
+        get => GetFacilityThreshold("Mfg");
+        set => SetFacilityThreshold("Mfg", value);
+    }
+
+    public int TradeThreshold
+    {
+        get => GetFacilityThreshold("Trade");
+        set => SetFacilityThreshold("Trade", value);
+    }
+
+    public int PowerThreshold
+    {
+        get => GetFacilityThreshold("Power");
+        set => SetFacilityThreshold("Power", value);
+    }
+
+    public int ControlThreshold
+    {
+        get => GetFacilityThreshold("Control");
+        set => SetFacilityThreshold("Control", value);
+    }
+
+    public int ReceptionThreshold
+    {
+        get => GetFacilityThreshold("Reception");
+        set => SetFacilityThreshold("Reception", value);
+    }
+
+    public int OfficeThreshold
+    {
+        get => GetFacilityThreshold("Office");
+        set => SetFacilityThreshold("Office", value);
+    }
+
+    public int DormFacilityThreshold
+    {
+        get => GetFacilityThreshold("Dorm");
+        set => SetFacilityThreshold("Dorm", value);
+    }
+
+    public int TrainingThreshold
+    {
+        get => GetFacilityThreshold("Training");
+        set => SetFacilityThreshold("Training", value);
+    }
+
+    private int GetFacilityThreshold(string key)
+    {
+        var cfg = GetTaskConfig<InfrastTask>();
+        if (cfg.FacilityThresholds != null && cfg.FacilityThresholds.TryGetValue(key, out int value))
+        {
+            return Math.Clamp(value, 0, 100);
+        }
+
+        return cfg.DormThreshold;
+    }
+
+    private void SetFacilityThreshold(string key, int value)
+    {
+        int clamped = Math.Clamp(value, 0, 100);
+        SetTaskConfig<InfrastTask>(
+            t => t.FacilityThresholds != null && t.FacilityThresholds.TryGetValue(key, out var existing) && existing == clamped,
+            t => {
+                t.FacilityThresholds ??= new();
+                t.FacilityThresholds[key] = clamped;
+            });
+    }
+
     /// <summary>
     /// Gets infrast order list.
     /// </summary>
@@ -251,6 +327,7 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
     public LocalizedObservableList<Mode> InfrastModeList { get; } = new(
         (Mode.Normal, "Infrast.Mode.Normal"),
         (Mode.Rotation, "Infrast.Mode.Rotation"),
+        (Mode.HarvestOnly, "Infrast.Mode.HarvestOnly").WithTip("Infrast.Mode.HarvestOnly.Tip"),
         (Mode.Custom, "Infrast.Mode.Custom"));
 
     /// <summary>
@@ -754,6 +831,9 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
                 UsesOfDrones = infrast.UsesOfDrones,
                 ContinueTraining = infrast.ContinueTraining,
                 DormThreshold = infrast.DormThreshold / 100.0,
+                FacilityThresholds = infrast.UseFacilityThresholds && infrast.FacilityThresholds is { Count: > 0 }
+                    ? infrast.FacilityThresholds.ToDictionary(kv => kv.Key, kv => Math.Clamp(kv.Value, 0, 100) / 100.0)
+                    : null,
                 DormFilterNotStationedEnabled = infrast.DormFilterNotStationed,
                 DormTrustEnabled = infrast.DormTrustEnabled,
                 OriginiumShardAutoReplenishment = infrast.OriginiumShardAutoReplenishment,
@@ -820,4 +900,9 @@ public enum InfrastMode
     /// 轮换
     /// </summary>
     Rotation = 20000,
+
+    /// <summary>
+    /// 极简（仅收菜、消耗无人机、线索）
+    /// </summary>
+    HarvestOnly = 30000,
 }

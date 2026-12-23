@@ -245,6 +245,7 @@ bool asst::InfrastProductionTask::shift_facility_list()
     const auto tab_task_ptr = Task.get("InfrastFacilityListTab" + facility_name());
 
     for (; static_cast<size_t>(m_cur_facility_index) < m_facility_list_tabs.size(); ++m_cur_facility_index) {
+        m_failed_oper_ids.clear();
         Rect tab = m_facility_list_tabs.at(m_cur_facility_index);
         if (need_exit()) {
             return false;
@@ -538,7 +539,11 @@ bool asst::InfrastProductionTask::opers_detect_with_swipe()
     LogTraceFunction;
     m_all_available_opers.clear();
 
-    while (true) {
+    constexpr int MaxSwipeTimes = 40;
+    int swipe_times = 0;
+    int unchanged_pages = 0;
+    size_t prev_count = 0;
+    while (swipe_times < MaxSwipeTimes) {
         if (need_exit()) {
             return false;
         }
@@ -546,11 +551,27 @@ bool asst::InfrastProductionTask::opers_detect_with_swipe()
         Log.trace("opers_detect return", num);
 
         if (num == 0) {
+            if (m_all_available_opers.size() == prev_count) {
+                ++unchanged_pages;
+                if (unchanged_pages >= 2) {
+                    break;
+                }
+            }
+            else {
+                unchanged_pages = 0;
+            }
             break;
         }
+        prev_count = m_all_available_opers.size();
+        unchanged_pages = 0;
 
         // 异步在最后会多滑动一下，耽误的时间还不如用同步
         swipe_of_operlist();
+        ++swipe_times;
+    }
+
+    if (swipe_times >= MaxSwipeTimes) {
+        LogWarn << __FUNCTION__ << "reached MaxSwipeTimes" << MaxSwipeTimes << "in" << facility_name();
     }
 
     if (!m_all_available_opers.empty()) {
@@ -612,6 +633,11 @@ size_t asst::InfrastProductionTask::opers_detect()
         if (m_default_mode && resolved_oper.operator_id.empty() &&
             (!resolved_oper.skills.empty() || facility_name() == "Control")) {
             resolve_operator_identity(resolved_oper);
+        }
+
+        if (!resolved_oper.operator_id.empty() && m_failed_oper_ids.contains(resolved_oper.operator_id)) {
+            LogWarn << __FUNCTION__ << "skipping previously failed/locked operator" << resolved_oper.operator_id;
+            continue;
         }
 
         if (resolved_oper.skills.empty()) {
@@ -1080,9 +1106,22 @@ bool asst::InfrastProductionTask::opers_choose()
         return true;
     });
 
+    constexpr int MaxSwipeTimes = 40;
+    int unchanged_pages = 0;
+    std::string prev_page_sig;
     while (!m_optimal_combs.empty()) {
         if (need_exit()) {
             return false;
+        }
+        if (swipe_times >= MaxSwipeTimes || unchanged_pages >= 2) {
+            LogWarn << __FUNCTION__ << "aborting opers_choose loop" << "facility" << facility_name()
+                    << "swipe_times" << swipe_times << "unchanged_pages" << unchanged_pages;
+            for (const auto& comb : m_optimal_combs) {
+                if (!comb.operator_id.empty()) {
+                    m_failed_oper_ids.emplace(comb.operator_id);
+                }
+            }
+            break;
         }
         const auto image = ctrler()->get_image();
         InfrastOperImageAnalyzer oper_analyzer(image);
@@ -1099,6 +1138,8 @@ bool asst::InfrastProductionTask::opers_choose()
                 has_error = true;
                 // 倒回去再来一遍
                 swipe_to_the_left_of_operlist();
+                prev_page_sig.clear();
+                unchanged_pages = 0;
                 continue;
             }
             else {
@@ -1107,6 +1148,21 @@ bool asst::InfrastProductionTask::opers_choose()
             }
         }
         auto cur_all_opers = oper_analyzer.get_result();
+        std::string cur_page_sig;
+        for (const auto& oper : cur_all_opers) {
+            cur_page_sig += std::to_string(oper.rect.x) + "," + std::to_string(oper.rect.y) + ":";
+            for (const auto& s : oper.skills) {
+                cur_page_sig += s.id + ";";
+            }
+            cur_page_sig += "|";
+        }
+        if (!cur_page_sig.empty() && cur_page_sig == prev_page_sig) {
+            ++unchanged_pages;
+        }
+        else {
+            unchanged_pages = 0;
+            prev_page_sig = std::move(cur_page_sig);
+        }
         LogTrace << __FUNCTION__ << "before mood filter, opers size:" << cur_all_opers.size();
         // 小于心情阈值的干员则不可用
         std::erase_if(cur_all_opers, [&](const infrast::Oper& rhs) -> bool {

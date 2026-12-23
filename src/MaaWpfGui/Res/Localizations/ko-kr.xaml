@@ -1365,6 +1365,8 @@ DEBUG 디렉토리에 저장된 이미지는 수량 제한이 있으며 초과 �
     <system:String x:Key="Infrast.Drones.SyntheticJade">무역소-합성옥</system:String>
     <system:String x:Key="Infrast.FacilitySelection">교대 시설</system:String>
     <system:String x:Key="Infrast.FacilitySelection.Tip" xml:space="preserve">｢{key=Infrast.Mode.Normal}｣에서는 교대 순서를 알고리즘이 자동으로 결정하며, 여기서는 처리할 시설 종류만 선택합니다. 순서는 적용되지 않습니다.&#10;교대 순서를 직접 설정하려면 ｢{key=Infrast.Mode.Custom}｣을 사용하세요.</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable">시설별 컨디션 임계값 개별 설정</system:String>
+    <system:String x:Key="Infrast.FacilityThresholds.Enable.Tip">활성화하면 시설별로 교대 임계값(0–100%)을 따로 지정할 수 있으며, 미지정 시설은 전역 설정을 따릅니다.</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery">피아메타 컨디션 회복 활성화</system:String>
     <system:String x:Key="Infrast.Fiammetta.Recovery.Tip">활성화하면 교대 시작 시 회복 대상과 컨디션이 가득한 피아메타를 숙소에 넣어 컨디션을 교환하며, 이후 피아메타는 숙소에서 회복합니다.</system:String>
     <system:String x:Key="Infrast.Fiammetta.Target.Closure">클로저</system:String>
@@ -1384,6 +1386,8 @@ DEBUG 디렉토리에 저장된 이미지는 수량 제한이 있으며 초과 �
     <system:String x:Key="Infrast.Fiammetta.Targets.Tip">이론적으로 샤마르와 테킬라를 회복 대상으로 하면 007이 가능하지만, 자동 교대에서는 구현하기 어려우므로 샤마르와 테킬라를 선택하는 것은 권장하지 않습니다.</system:String>
     <system:String x:Key="Infrast.Mode">기반시설 모드</system:String>
     <system:String x:Key="Infrast.Mode.Custom">커스텀 기반시설</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly">간편 모드(수확 전용)</system:String>
+    <system:String x:Key="Infrast.Mode.HarvestOnly.Tip">신뢰도·제조물·주문·회수물을 수령하고 드론 소모 및 응접실 단서만 처리하며, 오퍼레이터 교대나 일괄 교대는 실행하지 않습니다.</system:String>
     <system:String x:Key="Infrast.Mode.Normal">표준 모드</system:String>
     <system:String x:Key="Infrast.Mode.Rotation">일괄 교대</system:String>
     <system:String x:Key="Infrast.Mode.Rotation.Requirement">일괄 교대 사용 전에 게임 내에서 {key=Game.Operator} 대열을 수동으로 설정해 주세요</system:String>
