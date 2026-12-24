@@ -37,6 +37,7 @@ public static class GitHubUpdateHelper
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(GitHubUpdateHelper));
     private static readonly ConcurrentDictionary<string, CachedManifest> _manifestCache = new();
+    private static readonly ConcurrentDictionary<string, (string ETag, JObject Body)> _anonymousReleaseCache = new();
     internal const string RateLimitedErrorKey = "VersionUpdate.RateLimited";
 
     private sealed record CachedManifest(string ETag, JObject Body, int CredentialRevision);
@@ -164,6 +165,106 @@ public static class GitHubUpdateHelper
         return (release, release is null ? CheckUpdateRetT.FailedToGetInfo : CheckUpdateRetT.OK);
     }
 
+    /// <summary>
+    /// Gets the latest published release from the configured fork repository.
+    /// Uses authenticated Requests when <paramref name="request"/> is provided, and anonymous ETag-cached Requests otherwise.
+    /// </summary>
+    /// <param name="request">Optional GitHub credential request snapshot.</param>
+    /// <param name="cancellationToken">Cancellation token for anonymous requests.</param>
+    /// <returns>The release JSON object and check result status.</returns>
+    public static async Task<(JObject? Data, CheckUpdateRetT Ret)> GetForkLatestReleaseAsync(
+        UpdateCredentialRequest? request = null,
+        CancellationToken cancellationToken = default)
+    {
+        string url = $"{MaaUrls.GitHubApi}/repos/{MaaUrls.ForkUpdateOwner}/{MaaUrls.ForkUpdateRepository}/releases/latest";
+
+        if (request is { } check)
+        {
+            var (data, ret) = await RequestAsync(url, check, cacheManifest: false, rawContent: false).ConfigureAwait(false);
+            if (ret != CheckUpdateRetT.OK)
+            {
+                return (null, ret);
+            }
+
+            if (!IsValidRelease(data))
+            {
+                return (null, CheckUpdateRetT.FailedToGetInfo);
+            }
+
+            return (data, CheckUpdateRetT.OK);
+        }
+
+        try
+        {
+            var headers = new Dictionary<string, string> {
+                ["Accept"] = "application/vnd.github+json",
+                ["X-GitHub-Api-Version"] = "2026-03-10",
+            };
+
+            bool hasCache = _anonymousReleaseCache.TryGetValue(url, out var cached);
+            if (hasCache)
+            {
+                headers["If-None-Match"] = cached.ETag;
+            }
+
+            using var response = await Instances.HttpService.GetAsync(
+                new Uri(url), headers, HttpCompletionOption.ResponseContentRead, token: cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                _logger.Information("No fork release published yet at {Url}", url);
+                return (null, CheckUpdateRetT.NoNeedToUpdate);
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotModified)
+            {
+                return hasCache && cached.Body.DeepClone() is JObject cachedRelease && IsValidRelease(cachedRelease)
+                    ? (cachedRelease, CheckUpdateRetT.OK)
+                    : (null, CheckUpdateRetT.FailedToGetInfo);
+            }
+
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _logger.Warning("Failed to query fork latest release: HTTP {StatusCode}", (int)response.StatusCode);
+                return (null, CheckUpdateRetT.NetworkError);
+            }
+
+            var json = JObject.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            if (!IsValidRelease(json))
+            {
+                return (null, CheckUpdateRetT.FailedToGetInfo);
+            }
+
+            if (response.Headers.ETag is { } etag)
+            {
+                _anonymousReleaseCache[url] = (etag.ToString(), (JObject)json.DeepClone());
+            }
+            else
+            {
+                _anonymousReleaseCache.TryRemove(url, out _);
+            }
+
+            return (json, CheckUpdateRetT.OK);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return (null, CheckUpdateRetT.NoNeedToUpdate);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning("Failed to request fork latest release: {ExceptionType}", ex.GetType().Name);
+            return (null, CheckUpdateRetT.NetworkError);
+        }
+    }
+
+    private static bool IsValidRelease(JObject? release) =>
+        release is not null &&
+        !release.Value<bool>("draft") &&
+        release["tag_name"]?.Type == JTokenType.String &&
+        !string.IsNullOrEmpty(release.Value<string>("tag_name")) &&
+        release["assets"] is JArray;
+
     public static async Task<string?> ResolveAssetApiUrlAsync(JObject asset, UpdateCredentialRequest request)
     {
         var cancellationToken = request.CancellationToken;
@@ -246,8 +347,10 @@ public static class GitHubUpdateHelper
     }
 
     private static bool IsUpdateRepository(string owner, string repository) =>
-        owner.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) &&
-        (repository.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) || repository.Equals("MaaRelease", StringComparison.OrdinalIgnoreCase));
+        (owner.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) &&
+         (repository.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) || repository.Equals("MaaRelease", StringComparison.OrdinalIgnoreCase))) ||
+        (owner.Equals(MaaUrls.ForkUpdateOwner, StringComparison.OrdinalIgnoreCase) &&
+         repository.Equals(MaaUrls.ForkUpdateRepository, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsReleaseAssetApiUrl(Uri uri, string? repository = null)
     {

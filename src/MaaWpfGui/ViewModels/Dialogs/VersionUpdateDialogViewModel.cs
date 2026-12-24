@@ -795,7 +795,7 @@ public partial class VersionUpdateDialogViewModel : Screen
 
             if (curHash != null && latestHash != null)
             {
-                body = $"**Full Changelog**: [{curHash} -> {latestHash}](https://github.com/MaaAssistantArknights/MaaAssistantArknights/compare/{curHash}...{latestHash})";
+                body = $"**Full Changelog**: [{curHash} -> {latestHash}](https://github.com/{MaaUrls.ForkUpdateOwner}/{MaaUrls.ForkUpdateRepository}/compare/{curHash}...{latestHash})";
             }
         }
 
@@ -1128,18 +1128,7 @@ public partial class VersionUpdateDialogViewModel : Screen
 
         var githubRequest = source == UpdateSource.GitHub ? request : null;
         MirrorChyanRepairPackage? mirrorChyanPackage = null;
-        if (source == UpdateSource.MirrorChyan && request is { } mirrorRequest)
-        {
-            mirrorChyanPackage = await ResolveMirrorChyanRepairPackageAsync(mirrorRequest);
-        }
-        if (source != settings.UpdateSource || revision != credential.Revision)
-        {
-            return IntegrityRepairResult.Canceled;
-        }
-
-        var releasePackage = mirrorChyanPackage is null
-            ? await ResolveReleaseRepairPackageAsync(githubRequest)
-            : null;
+        var releasePackage = await ResolveReleaseRepairPackageAsync(githubRequest);
         if (source != settings.UpdateSource || revision != credential.Revision)
         {
             return IntegrityRepairResult.Canceled;
@@ -1317,30 +1306,9 @@ public partial class VersionUpdateDialogViewModel : Screen
         var cancellationToken = request?.CancellationToken ?? default;
         try
         {
-            string versionType = GetUpdateChannel();
-
-            JObject? release;
-            string? latestVersion;
-            if (request is { } check)
-            {
-                (release, _) = await GitHubUpdateHelper.GetLatestReleaseAsync(check, versionType).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                latestVersion = release?["tag_name"]?.ToString();
-                if (release is null)
-                {
-                    request = null;
-                    _logger.Warning("GitHub repair metadata unavailable, falling back to Maa API");
-                    var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache($"version/{versionType}.json", false).ConfigureAwait(false);
-                    release = json?["details"] as JObject;
-                    latestVersion = json?["version"]?.ToString();
-                }
-            }
-            else
-            {
-                var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache($"version/{versionType}.json", false).ConfigureAwait(false);
-                release = json?["details"] as JObject;
-                latestVersion = json?["version"]?.ToString();
-            }
+            var (release, _) = await GitHubUpdateHelper.GetForkLatestReleaseAsync(request, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            string? latestVersion = release?["tag_name"]?.ToString();
 
             if (release?["assets"] is not JArray assets)
             {
@@ -1472,72 +1440,32 @@ public partial class VersionUpdateDialogViewModel : Screen
         var source = settings.UpdateSource;
         var credential = settings.CurrentUpdateCredential;
         int revision = credential.Revision;
-        var request = await credential.BeginCheckAsync();
-        if (source != settings.UpdateSource || revision != credential.Revision)
+        UpdateCredentialRequest? request = null;
+        if (source == UpdateSource.GitHub)
+        {
+            request = await credential.BeginCheckAsync();
+            if (source != settings.UpdateSource || revision != credential.Revision)
+            {
+                return (CheckUpdateRetT.NoNeedToUpdate, null);
+            }
+        }
+
+        _githubUpdateRequest = source == UpdateSource.GitHub ? request : null;
+
+        // Always check the fork's GitHub Releases and never fall back to official MAA API / MirrorChyan
+        // so upstream binaries cannot overwrite custom local changes.
+        var (release, ret) = await GitHubUpdateHelper.GetForkLatestReleaseAsync(_githubUpdateRequest);
+        if (ret == CheckUpdateRetT.NoNeedToUpdate || source != settings.UpdateSource || revision != credential.Revision)
         {
             return (CheckUpdateRetT.NoNeedToUpdate, null);
         }
 
-        _githubUpdateRequest = source == UpdateSource.GitHub ? request : null;
-        if (source == UpdateSource.GitHub && request is { } check)
+        if (release is not null)
         {
-            var (release, ret) = await GitHubUpdateHelper.GetLatestReleaseAsync(check, GetUpdateChannel());
-            if (ret == CheckUpdateRetT.NoNeedToUpdate || source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            if (release is not null)
-            {
-                return (ReadReleaseDetails(release, release["tag_name"]?.ToString()), AppUpdateSource.GitHub);
-            }
-
-            _logger.Warning("GitHub update metadata unavailable, falling back to Maa API");
-            var fallbackRet = await CheckUpdateByMaaApi();
-            if (source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            return (fallbackRet, AppUpdateSource.MaaApi);
+            return (ReadReleaseDetails(release, release["tag_name"]?.ToString()), AppUpdateSource.GitHub);
         }
 
-        if (SettingsViewModel.VersionUpdateSettings.UpdateSource == UpdateSource.MirrorChyan)
-        {
-            try
-            {
-                var ret = await CheckUpdateByMirrorChyan(request);
-                if (source != settings.UpdateSource || revision != credential.Revision)
-                {
-                    return (CheckUpdateRetT.NoNeedToUpdate, null);
-                }
-
-                if (ret is CheckUpdateRetT.OK or CheckUpdateRetT.AlreadyLatest or CheckUpdateRetT.NoNeedToUpdate)
-                {
-                    return (ret, AppUpdateSource.MirrorChyan);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "Failed to check update by MirrorChyan, rollback to maaApi");
-            }
-        }
-
-        try
-        {
-            var ret = await CheckUpdateByMaaApi();
-            if (source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            return (ret, AppUpdateSource.MaaApi);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Failed to check update by Maa API.");
-            return (CheckUpdateRetT.FailedToGetInfo, AppUpdateSource.MaaApi);
-        }
+        return (ret, AppUpdateSource.GitHub);
     }
 
     private async Task<CheckUpdateRetT> CheckUpdateByMaaApi()

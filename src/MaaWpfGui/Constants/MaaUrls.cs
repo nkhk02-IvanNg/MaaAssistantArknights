@@ -25,6 +25,16 @@ public static class MaaUrls
 
     public const string GitHub = "https://github.com/MaaAssistantArknights/MaaAssistantArknights";
 
+    /// <summary>
+    /// GitHub owner of the fork repository used for custom application updates.
+    /// </summary>
+    public const string ForkUpdateOwner = "nkhk02-IvanNg";
+
+    /// <summary>
+    /// GitHub repository name of the fork used for custom application updates.
+    /// </summary>
+    public const string ForkUpdateRepository = "MaaAssistantArknights";
+
     public const string GitHubApi = "https://api.github.com";
 
     public const string GitHubTokenSettings = "https://github.com/settings/tokens/new?description=MAA%20Update";
