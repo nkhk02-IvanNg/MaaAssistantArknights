@@ -226,7 +226,16 @@ public static class GitHubUpdateHelper
 
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                _logger.Warning("Failed to query fork latest release: HTTP {StatusCode}", (int)response.StatusCode);
+                var (_, isRateLimited) = await HttpService.GetRetryInfoAsync(response, cancellationToken).ConfigureAwait(false);
+                if (isRateLimited)
+                {
+                    _logger.Warning("GitHub API rate limit reached while querying fork latest release: HTTP {StatusCode}", (int)response.StatusCode);
+                }
+                else
+                {
+                    _logger.Warning("Failed to query fork latest release: HTTP {StatusCode}", (int)response.StatusCode);
+                }
+
                 return (null, CheckUpdateRetT.NetworkError);
             }
 
@@ -256,6 +265,71 @@ public static class GitHubUpdateHelper
             _logger.Warning("Failed to request fork latest release: {ExceptionType}", ex.GetType().Name);
             return (null, CheckUpdateRetT.NetworkError);
         }
+    }
+
+    /// <summary>
+    /// Strips the custom fork suffix (such as <c>-local.1</c>) from a version string so upstream
+    /// minimum-version checks treat <c>v6.23.5-local.1</c> as satisfying <c>v6.23.5</c>.
+    /// </summary>
+    /// <param name="version">Raw version string.</param>
+    /// <returns>Version string without the trailing <c>-local.N</c> suffix.</returns>
+    public static string StripForkLocalSuffix(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return string.Empty;
+        }
+
+        var match = System.Text.RegularExpressions.Regex.Match(
+            version,
+            @"^(?<base>.+?)-local(?:\.\d+)?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        return match.Success ? match.Groups["base"].Value : version;
+    }
+
+    /// <summary>
+    /// Compares two version strings while ordering fork <c>-local.N</c> revisions after their base upstream release
+    /// (<c>v6.23.5 &lt; v6.23.5-local.1 &lt; v6.23.5-local.2 &lt; v6.24.0</c>).
+    /// </summary>
+    /// <param name="leftVersion">Left version string.</param>
+    /// <param name="rightVersion">Right version string.</param>
+    /// <returns>Negative if <paramref name="leftVersion"/> is older, 0 if equal, positive if newer; or <see langword="null"/> if either cannot be parsed as SemVer.</returns>
+    public static int? CompareForkAwareVersions(string? leftVersion, string? rightVersion)
+    {
+        if (!TryParseForkVersion(leftVersion, out var leftBase, out int leftLocal) ||
+            !TryParseForkVersion(rightVersion, out var rightBase, out int rightLocal))
+        {
+            return null;
+        }
+
+        int baseCompare = leftBase!.CompareSortOrderTo(rightBase!);
+        return baseCompare != 0 ? baseCompare : leftLocal.CompareTo(rightLocal);
+    }
+
+    private static bool TryParseForkVersion(string? version, out SemVersion? baseVersion, out int localRevision)
+    {
+        baseVersion = null;
+        localRevision = 0;
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return false;
+        }
+
+        string candidate = version.Trim();
+        var match = System.Text.RegularExpressions.Regex.Match(
+            candidate,
+            @"^(?<base>.+?)-local(?:\.(?<rev>\d+))?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        if (match.Success)
+        {
+            candidate = match.Groups["base"].Value;
+            localRevision = match.Groups["rev"].Success &&
+                int.TryParse(match.Groups["rev"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int rev)
+                ? rev
+                : 0;
+        }
+
+        return SemVersion.TryParse(candidate, SemVersionStyles.AllowLowerV, out baseVersion) && baseVersion is not null;
     }
 
     private static bool IsValidRelease(JObject? release) =>

@@ -154,11 +154,17 @@ jobs:
               echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             } > conflict_body.md
 
-            EXISTING_ISSUE=$(gh issue list --repo "$REPO" --state open --limit 50 --json number,title --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -n 1 || true)
+            if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+              cat conflict_body.md >> "$GITHUB_STEP_SUMMARY"
+            fi
+
+            EXISTING_ISSUE=$(gh issue list --repo "$REPO" --state open --limit 50 --json number,title --jq ".[] | select(.title == \"${TITLE}\") | .number" 2>/dev/null | head -n 1 || true)
             if [[ -n "$EXISTING_ISSUE" ]]; then
-              gh issue comment "$EXISTING_ISSUE" --repo "$REPO" --body-file conflict_body.md
+              gh issue comment "$EXISTING_ISSUE" --repo "$REPO" --body-file conflict_body.md \
+                || echo "::warning::Failed to comment on conflict issue #${EXISTING_ISSUE} (issues may be disabled on ${REPO})"
             else
-              gh issue create --repo "$REPO" --title "$TITLE" --body-file conflict_body.md
+              gh issue create --repo "$REPO" --title "$TITLE" --body-file conflict_body.md \
+                || echo "::warning::Failed to create conflict issue (issues may be disabled on ${REPO}); see step summary above"
             fi
             exit 1
           fi
@@ -171,15 +177,13 @@ jobs:
             exit 1
           fi
 
-          git push origin HEAD:local-custom
-          echo "merged=true" >> "$GITHUB_OUTPUT"
-
-      - name: Run localization checks
-        if: steps.merge.outputs.merged == 'true'
-        run: |
+          # Validate localization before pushing so a broken merge is never pushed to local-custom.
           python3 tools/CheckStubLocalization.py
           python3 tools/CheckLocalizationReferences.py
           python3 tools/SortLocalizationKeys.py --check
+
+          git push origin HEAD:local-custom
+          echo "merged=true" >> "$GITHUB_OUTPUT"
 
       - name: Determine whether to build a new release
         id: check_release
@@ -213,10 +217,20 @@ jobs:
 
           # Check GitHub releases (non-draft) to see if HEAD already has a published release
           releases_out = subprocess.check_output(
-              ["gh", "api", f"repos/{repo}/releases?per_page=100"],
+              ["gh", "api", "--paginate", f"repos/{repo}/releases?per_page=100"],
               text=True,
           )
-          releases = json.loads(releases_out)
+          releases = []
+          decoder = json.JSONDecoder()
+          idx = 0
+          while idx < len(releases_out):
+              while idx < len(releases_out) and releases_out[idx].isspace():
+                  idx += 1
+              if idx >= len(releases_out):
+                  break
+              page, idx = decoder.raw_decode(releases_out, idx)
+              if isinstance(page, list):
+                  releases.extend(page)
           for rel in releases:
               t = rel.get("tag_name") or ""
               m = pattern.match(t)
@@ -227,7 +241,7 @@ jobs:
                   continue
               try:
                   rel_sha = subprocess.check_output(
-                      ["git", "rev-list", "-n", "1", t],
+                      ["git", "rev-list", "-n", "1", f"refs/tags/{t}"],
                       text=True,
                   ).strip()
               except subprocess.CalledProcessError:

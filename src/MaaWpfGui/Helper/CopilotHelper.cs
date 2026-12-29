@@ -254,7 +254,7 @@ public static class CopilotHelper
                     var task = obj.ToObject<SSSCopilotModel>();
                     if (!Instances.VersionUpdateDialogViewModel.IsDebugVersion())
                     {
-                        bool curParsed = SemVersion.TryParse(VersionUpdateSettingsUserControlModel.CoreVersion, SemVersionStyles.AllowLowerV, out var currentVer);
+                        bool curParsed = SemVersion.TryParse(GitHubUpdateHelper.StripForkLocalSuffix(VersionUpdateSettingsUserControlModel.CoreVersion), SemVersionStyles.AllowLowerV, out var currentVer);
                         bool require = SemVersion.TryParse(task?.MinimumRequired, SemVersionStyles.AllowLowerV | SemVersionStyles.OptionalPatch, out var requireVer);
                         if (!curParsed)
                         {
@@ -277,7 +277,7 @@ public static class CopilotHelper
                     var task = obj.ToObject<CopilotModel>();
                     if (!Instances.VersionUpdateDialogViewModel.IsDebugVersion())
                     {
-                        bool curParsed = SemVersion.TryParse(VersionUpdateSettingsUserControlModel.CoreVersion, SemVersionStyles.AllowLowerV, out var currentVer);
+                        bool curParsed = SemVersion.TryParse(GitHubUpdateHelper.StripForkLocalSuffix(VersionUpdateSettingsUserControlModel.CoreVersion), SemVersionStyles.AllowLowerV, out var currentVer);
                         bool require = SemVersion.TryParse(task?.MinimumRequired, SemVersionStyles.AllowLowerV | SemVersionStyles.OptionalPatch, out var requireVer);
                         if (!curParsed)
                         {

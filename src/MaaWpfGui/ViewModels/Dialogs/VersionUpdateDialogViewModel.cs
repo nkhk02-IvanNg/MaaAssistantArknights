@@ -1120,27 +1120,29 @@ public partial class VersionUpdateDialogViewModel : Screen
         var source = settings.UpdateSource;
         var credential = settings.CurrentUpdateCredential;
         int revision = credential.Revision;
-        var request = await credential.BeginCheckAsync();
-        if (source != settings.UpdateSource || revision != credential.Revision)
+        UpdateCredentialRequest? githubRequest = null;
+        if (source == UpdateSource.GitHub)
         {
-            return IntegrityRepairResult.Canceled;
+            githubRequest = await credential.BeginCheckAsync();
+            if (source != settings.UpdateSource || revision != credential.Revision)
+            {
+                return IntegrityRepairResult.Canceled;
+            }
         }
 
-        var githubRequest = source == UpdateSource.GitHub ? request : null;
-        MirrorChyanRepairPackage? mirrorChyanPackage = null;
         var releasePackage = await ResolveReleaseRepairPackageAsync(githubRequest);
         if (source != settings.UpdateSource || revision != credential.Revision)
         {
             return IntegrityRepairResult.Canceled;
         }
 
-        if (mirrorChyanPackage is null && releasePackage is null)
+        if (releasePackage is null)
         {
             FailIntegrityRepair("Integrity repair: no full package source resolved");
             return IntegrityRepairResult.Failed;
         }
 
-        string plannedPackagePath = GetPlannedUpdatePackagePath(mirrorChyanPackage?.PackageName ?? releasePackage!.PackageName);
+        string plannedPackagePath = GetPlannedUpdatePackagePath(releasePackage.PackageName);
         if (!ConfirmFullPackageUpdate(plannedPackagePath))
         {
             _logger.Information("Integrity repair full package application canceled by user: {PackagePath}", plannedPackagePath);
@@ -1151,35 +1153,11 @@ public partial class VersionUpdateDialogViewModel : Screen
         }
 
         string? packagePath = null;
-        if (mirrorChyanPackage is not null)
+        _logger.Information("Integrity repair: downloading release full package {PackageName}", releasePackage.PackageName);
+        OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: true);
+        if ((await DownloadGithubAssets(releasePackage.DownloadUrl, releasePackage.Asset, githubRequest)).Success)
         {
-            _logger.Information("Integrity repair: downloading full package {PackageName} from MirrorChyan", mirrorChyanPackage.PackageName);
-            OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: false);
-            if ((await DownloadFromMirrorChyan(mirrorChyanPackage.DownloadUrl, mirrorChyanPackage.PackageName, mirrorChyanPackage.CancellationToken)).Success)
-            {
-                packagePath = GetPlannedUpdatePackagePath(mirrorChyanPackage.PackageName);
-            }
-            else
-            {
-                _logger.Warning("Integrity repair: MirrorChyan download failed, falling back to maaApi");
-            }
-        }
-
-        if (packagePath is null)
-        {
-            releasePackage ??= await ResolveReleaseRepairPackageAsync(githubRequest);
-            if (releasePackage is null)
-            {
-                FailIntegrityRepair("Integrity repair: no release full package resolved");
-                return IntegrityRepairResult.Failed;
-            }
-
-            _logger.Information("Integrity repair: downloading release full package {PackageName}", releasePackage.PackageName);
-            OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: true);
-            if ((await DownloadGithubAssets(releasePackage.DownloadUrl, releasePackage.Asset, request)).Success)
-            {
-                packagePath = GetPlannedUpdatePackagePath(releasePackage.PackageName);
-            }
+            packagePath = GetPlannedUpdatePackagePath(releasePackage.PackageName);
         }
 
         if (packagePath is null)
@@ -1665,11 +1643,9 @@ public partial class VersionUpdateDialogViewModel : Screen
             return false;
         }
 
-        bool curParsed = SemVersion.TryParse(_curVersion, SemVersionStyles.AllowLowerV, out var curVersionObj);
-        bool latestPared = SemVersion.TryParse(latestVersion, SemVersionStyles.AllowLowerV, out var latestVersionObj);
-        if (curParsed && latestPared && curVersionObj != null && latestVersionObj != null)
+        if (GitHubUpdateHelper.CompareForkAwareVersions(_curVersion, latestVersion) is { } comparison)
         {
-            return curVersionObj.CompareSortOrderTo(latestVersionObj) < 0;
+            return comparison < 0;
         }
 
         return string.CompareOrdinal(_curVersion, latestVersion) < 0;
@@ -1919,17 +1895,18 @@ public partial class VersionUpdateDialogViewModel : Screen
         // Script Compiled：c{CommitHash[..7]}
         version ??= _curVersion;
 
-        if (IsDebugVersion(version))
+        string normalized = GitHubUpdateHelper.StripForkLocalSuffix(version);
+        if (IsDebugVersion(normalized))
         {
             return false;
         }
 
-        if (version.StartsWith('c') || version.StartsWith("20") || version.Contains("Local"))
+        if (normalized.StartsWith('c') || normalized.StartsWith("20") || normalized.Contains("Local"))
         {
             return false;
         }
 
-        if (!SemVersion.TryParse(version, SemVersionStyles.AllowLowerV, out var semVersion))
+        if (!SemVersion.TryParse(normalized, SemVersionStyles.AllowLowerV, out var semVersion))
         {
             return false;
         }
@@ -1941,17 +1918,18 @@ public partial class VersionUpdateDialogViewModel : Screen
     {
         version ??= _curVersion;
 
-        if (IsDebugVersion(version))
+        string normalized = GitHubUpdateHelper.StripForkLocalSuffix(version);
+        if (IsDebugVersion(normalized))
         {
             return false;
         }
 
-        if (version.StartsWith('c') || version.StartsWith("20") || version.Contains("Local"))
+        if (normalized.StartsWith('c') || normalized.StartsWith("20") || normalized.Contains("Local"))
         {
             return false;
         }
 
-        if (!SemVersion.TryParse(version, SemVersionStyles.AllowLowerV, out var semVersion))
+        if (!SemVersion.TryParse(normalized, SemVersionStyles.AllowLowerV, out var semVersion))
         {
             return false;
         }

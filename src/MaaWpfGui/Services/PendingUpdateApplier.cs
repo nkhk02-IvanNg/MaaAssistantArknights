@@ -1048,12 +1048,9 @@ internal static partial class PendingUpdateApplier
 
     private static bool VersionsMatch(string leftVersion, string rightVersion)
     {
-        if (SemVersion.TryParse(leftVersion, SemVersionStyles.AllowLowerV, out var leftSemVersion) &&
-            SemVersion.TryParse(rightVersion, SemVersionStyles.AllowLowerV, out var rightSemVersion) &&
-            leftSemVersion != null &&
-            rightSemVersion != null)
+        if (GitHubUpdateHelper.CompareForkAwareVersions(leftVersion, rightVersion) is { } comparison)
         {
-            return leftSemVersion.CompareSortOrderTo(rightSemVersion) == 0;
+            return comparison == 0;
         }
 
         return string.Equals(leftVersion, rightVersion, StringComparison.OrdinalIgnoreCase);
@@ -1061,12 +1058,9 @@ internal static partial class PendingUpdateApplier
 
     private static bool IsUpgradeTarget(string currentVersion, string targetVersion)
     {
-        if (SemVersion.TryParse(currentVersion, SemVersionStyles.AllowLowerV, out var currentSemVersion) &&
-            SemVersion.TryParse(targetVersion, SemVersionStyles.AllowLowerV, out var targetSemVersion) &&
-            currentSemVersion != null &&
-            targetSemVersion != null)
+        if (GitHubUpdateHelper.CompareForkAwareVersions(currentVersion, targetVersion) is { } comparison)
         {
-            return currentSemVersion.CompareSortOrderTo(targetSemVersion) < 0;
+            return comparison < 0;
         }
 
         return !string.Equals(currentVersion, targetVersion, StringComparison.OrdinalIgnoreCase);
