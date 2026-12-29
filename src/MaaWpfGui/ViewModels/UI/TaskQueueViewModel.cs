@@ -2426,16 +2426,21 @@ public class TaskQueueViewModel : Screen
             connected = await Task.Run(() => Instances.AsstProxy.AsstConnect(ref errMsg));
         }
 
-        // 最后回退：精准重启 MuMu 实例后再尝试连接一次
+        // 最后回退：精准重启 MuMu 实例后再尝试连接一次（受自动重启次数上限约束）
+        int maxConnectRetries = SettingsViewModel.GameSettings.AutoRestartMaxRetries;
         if (!connected
             && SettingsViewModel.GameSettings.AutoRestartEmulatorOnError
+            && maxConnectRetries > 0
+            && _autoRecoveryAttempt < maxConnectRetries
             && EmulatorHelper.CanRestartMuMuEmulator()
-            && !_manualStopRequested)
+            && !_manualStopRequested
+            && !_runningState.GetStopping())
         {
-            AddLog(LocalizationHelper.GetStringFormat("TaskQueue.AutoRecovery.TriggerLog", "connect", 1, Math.Max(SettingsViewModel.GameSettings.AutoRestartMaxRetries, 1)), UiLogColor.Warning);
+            _autoRecoveryAttempt++;
+            AddLog(LocalizationHelper.GetStringFormat("TaskQueue.AutoRecovery.TriggerLog", "connect", _autoRecoveryAttempt, maxConnectRetries), UiLogColor.Warning);
             if (await EmulatorHelper.RestartMuMuEmulatorAsync())
             {
-                if (_runningState.GetStopping())
+                if (_runningState.GetStopping() || _manualStopRequested)
                 {
                     SetStopped();
                     return false;
@@ -2565,6 +2570,7 @@ public class TaskQueueViewModel : Screen
     private int _autoRecoveryAttempt;
     private int _autoRecoveryInProgress;
     private volatile bool _manualStopRequested;
+    private CancellationTokenSource? _autoRecoveryCts;
 
     /// <summary>
     /// 在 ｢开始唤醒｣ 任务出错时执行快速失败或触发自动重启重试。
@@ -2593,22 +2599,54 @@ public class TaskQueueViewModel : Screen
     }
 
     /// <summary>
-    /// 触发一次受重试上限保护的自动恢复：停止当前队列、重启模拟器并重跑本轮任务。
+    /// 同步判定并接管一次自动恢复流程；若当前不满足接管条件则返回 <see langword="false"/> 以便调用方自行收尾停止。
     /// </summary>
-    /// <param name="reason">触发原因标识（如 startup / disconnect / stall）。</param>
-    /// <returns>异步任务。</returns>
-    public async Task TriggerAutoRecoveryAsync(string reason)
+    /// <param name="reason">触发原因标识（如 disconnect）。</param>
+    /// <returns>是否已由自动恢复接管处理。</returns>
+    public bool TryTriggerAutoRecovery(string reason)
     {
         if (_manualStopRequested || _lastRunTasks is not { Length: > 0 } tasksToRetry)
         {
-            return;
+            return false;
         }
 
         if (Interlocked.CompareExchange(ref _autoRecoveryInProgress, 1, 0) != 0)
         {
-            return;
+            return true;
         }
 
+        _ = RunAutoRecoveryCoreAsync(reason, tasksToRetry);
+        return true;
+    }
+
+    /// <summary>
+    /// 触发一次受重试上限保护的自动恢复：停止当前队列、重启模拟器并重跑本轮任务。
+    /// </summary>
+    /// <param name="reason">触发原因标识（如 startup / disconnect / stall）。</param>
+    /// <returns>异步任务。</returns>
+    public Task TriggerAutoRecoveryAsync(string reason)
+    {
+        if (_manualStopRequested || _lastRunTasks is not { Length: > 0 } tasksToRetry)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (Interlocked.CompareExchange(ref _autoRecoveryInProgress, 1, 0) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAutoRecoveryCoreAsync(reason, tasksToRetry);
+    }
+
+    private async Task RunAutoRecoveryCoreAsync(string reason, BaseTask[] tasksToRetry)
+    {
+        using var cts = new CancellationTokenSource();
+        var prevCts = Interlocked.Exchange(ref _autoRecoveryCts, cts);
+        prevCts?.Dispose();
+
+        // 重启窗口期间持有 InterruptLock，防止定时任务或自动更新重启与模拟器重启竞态
+        _runningState.LockInterrupt();
         try
         {
             int maxRetries = SettingsViewModel.GameSettings.AutoRestartMaxRetries;
@@ -2623,10 +2661,17 @@ public class TaskQueueViewModel : Screen
             _autoRecoveryAttempt++;
             AddLog(LocalizationHelper.GetStringFormat("TaskQueue.AutoRecovery.TriggerLog", reason, _autoRecoveryAttempt, maxRetries), UiLogColor.Warning);
 
-            await Stop();
+            bool stoppedWithinTimeout = await Stop();
             SetStopped();
 
-            if (_manualStopRequested)
+            if (!stoppedWithinTimeout)
+            {
+                _logger.Warning("Auto recovery aborted because Core Stop() timed out for reason {Reason}", reason);
+                AddLog(LocalizationHelper.GetString("TaskQueue.AutoRecovery.RestartFailed"), UiLogColor.Error);
+                return;
+            }
+
+            if (_manualStopRequested || cts.IsCancellationRequested)
             {
                 return;
             }
@@ -2634,24 +2679,59 @@ public class TaskQueueViewModel : Screen
             bool restarted;
             if (EmulatorHelper.CanRestartMuMuEmulator())
             {
-                restarted = await EmulatorHelper.RestartMuMuEmulatorAsync();
+                restarted = await EmulatorHelper.RestartMuMuEmulatorAsync(cts.Token);
             }
             else
             {
-                EmulatorHelper.KillEmulatorModeSwitcher();
-                await Task.Delay(3000);
-                await Task.Run(() => SettingsViewModel.StartSettings.TryToStartEmulator());
-                restarted = !_manualStopRequested;
+                string emulatorPath = SettingsViewModel.StartSettings.EmulatorPath;
+                if (string.IsNullOrWhiteSpace(emulatorPath) || !File.Exists(emulatorPath))
+                {
+                    _logger.Warning("Cannot auto-restart non-MuMu emulator: StartSettings.EmulatorPath is not configured");
+                    restarted = false;
+                }
+                else
+                {
+                    EmulatorHelper.KillEmulatorModeSwitcher();
+                    await Task.Delay(3000, cts.Token);
+                    await Task.Run(() => SettingsViewModel.StartSettings.TryToStartEmulator(), cts.Token);
+                    restarted = !_manualStopRequested && !cts.IsCancellationRequested;
+                }
             }
 
-            if (!restarted || _manualStopRequested)
+            if (!restarted || _manualStopRequested || cts.IsCancellationRequested)
             {
-                AddLog(LocalizationHelper.GetString("TaskQueue.AutoRecovery.RestartFailed"), UiLogColor.Error);
+                if (!_manualStopRequested && !cts.IsCancellationRequested)
+                {
+                    AddLog(LocalizationHelper.GetString("TaskQueue.AutoRecovery.RestartFailed"), UiLogColor.Error);
+                }
+
+                return;
+            }
+
+            // 重启过程中用户可能已手动点击 LinkStart，此时不再抢占或污染当前运行日志
+            if (!_runningState.Idle)
+            {
+                _logger.Information("Skipping auto recovery retry because a new run is already active");
                 return;
             }
 
             AddLog(LocalizationHelper.GetString("TaskQueue.AutoRecovery.RestartSuccess"), UiLogColor.Info);
-            await LinkStartWithTasks(tasksToRetry, isRecoveryRetry: true);
+            await TaskQueueSerializingLock.WaitAsync(cts.Token);
+            try
+            {
+                if (_runningState.Idle && !_manualStopRequested && !cts.IsCancellationRequested)
+                {
+                    await LinkStartWithTasks(tasksToRetry, isRecoveryRetry: true);
+                }
+            }
+            finally
+            {
+                TaskQueueSerializingLock.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Information("Auto recovery cancelled for reason {Reason}", reason);
         }
         catch (Exception ex)
         {
@@ -2659,6 +2739,8 @@ public class TaskQueueViewModel : Screen
         }
         finally
         {
+            Interlocked.CompareExchange(ref _autoRecoveryCts, null, cts);
+            _runningState.UnlockInterrupt();
             Interlocked.Exchange(ref _autoRecoveryInProgress, 0);
         }
     }
@@ -3037,6 +3119,14 @@ public class TaskQueueViewModel : Screen
         }
 
         _manualStopRequested = true;
+        try
+        {
+            Volatile.Read(ref _autoRecoveryCts)?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Ignore races with recovery completion.
+        }
 
         // 仅主任务队列与 copilot 发射结束脚本；小游戏/工具箱轮次从不跑开始脚本，各停止入口统一不发
         var owner = _runningState.Owner;

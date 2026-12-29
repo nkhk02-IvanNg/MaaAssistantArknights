@@ -769,42 +769,69 @@ public class EmulatorHelper
         try
         {
             _logger.Information("Restarting MuMu instance {EmuIndex} via {ConsolePath}", emuIndex, consolePath);
-            if (!RunMuMuControlCommand(consolePath, $"control -v {emuIndex} shutdown", 8000))
-            {
-                _logger.Warning("MuMu shutdown command timed out for instance {EmuIndex}, trying window kill", emuIndex);
-                KillEmulatorByWindow();
-            }
-
-            // 等待实例进程完全退出（最长 16 秒）
-            bool exited = false;
-            for (int i = 0; i < 8; i++)
-            {
-                await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
-                if (QueryMuMuInstanceState(consolePath, emuIndex) is { ProcessStarted: false })
-                {
-                    exited = true;
-                    break;
-                }
-            }
+            var initialState = await QueryMuMuInstanceStateAsync(consolePath, emuIndex, cancellationToken).ConfigureAwait(false);
+            bool exited = initialState is { ProcessStarted: false };
 
             if (!exited)
             {
-                _logger.Warning("MuMu instance {EmuIndex} process still running after shutdown wait, proceeding with launch", emuIndex);
+                if (!await RunMuMuControlCommandAsync(consolePath, $"control -v {emuIndex} shutdown", 10_000, cancellationToken).ConfigureAwait(false))
+                {
+                    _logger.Warning("MuMu shutdown command failed or timed out for instance {EmuIndex}", emuIndex);
+                }
+
+                // 等待目标实例进程完全退出（最长 20 秒），绝不回退到可能误杀其他实例的全局窗口查找
+                MuMuInstanceState? lastState = initialState;
+                for (int i = 0; i < 10; i++)
+                {
+                    await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+                    lastState = await QueryMuMuInstanceStateAsync(consolePath, emuIndex, cancellationToken).ConfigureAwait(false);
+                    if (lastState is { ProcessStarted: false })
+                    {
+                        exited = true;
+                        break;
+                    }
+
+                    if (i == 4)
+                    {
+                        _logger.Warning("MuMu instance {EmuIndex} still running after 10s shutdown wait, retrying shutdown command", emuIndex);
+                        await RunMuMuControlCommandAsync(consolePath, $"control -v {emuIndex} shutdown", 8000, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                // 仍未退出时仅尝试结束 MuMuManager 明确归属到该实例的 PID
+                if (!exited && lastState is not null && TryKillMuMuInstanceProcesses(emuIndex, lastState))
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+                        if (await QueryMuMuInstanceStateAsync(consolePath, emuIndex, cancellationToken).ConfigureAwait(false) is { ProcessStarted: false })
+                        {
+                            exited = true;
+                            break;
+                        }
+                    }
+                }
             }
 
-            if (!RunMuMuControlCommand(consolePath, $"control -v {emuIndex} launch", 10_000))
+            string startCommand = exited ? $"control -v {emuIndex} launch" : $"control -v {emuIndex} restart";
+            if (!exited)
             {
-                _logger.Error("MuMu launch command failed or timed out for instance {EmuIndex}", emuIndex);
+                _logger.Warning("MuMu instance {EmuIndex} process still running after shutdown wait, issuing restart command", emuIndex);
+            }
+
+            if (!await RunMuMuControlCommandAsync(consolePath, startCommand, 15_000, cancellationToken).ConfigureAwait(false))
+            {
+                _logger.Error("MuMu command '{Command}' failed or timed out for instance {EmuIndex}", startCommand, emuIndex);
                 return false;
             }
 
-            int waitSeconds = Math.Max(SettingsViewModel.StartSettings.EmulatorWaitSeconds, 30);
+            int waitSeconds = Math.Max(SettingsViewModel.StartSettings.EmulatorWaitSeconds, 60);
             int maxPolls = (waitSeconds + 1) / 2;
             bool started = false;
             for (int i = 0; i < maxPolls; i++)
             {
                 await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
-                if (QueryMuMuInstanceState(consolePath, emuIndex) is { AndroidStarted: true })
+                if (await QueryMuMuInstanceStateAsync(consolePath, emuIndex, cancellationToken).ConfigureAwait(false) is { AndroidStarted: true })
                 {
                     started = true;
                     break;
@@ -834,7 +861,40 @@ public class EmulatorHelper
         }
     }
 
-    private static bool RunMuMuControlCommand(string consolePath, string arguments, int timeoutMs)
+    private sealed record MuMuInstanceState(bool ProcessStarted, bool AndroidStarted, int? Pid, int? HeadlessPid);
+
+    private static bool TryKillMuMuInstanceProcesses(int emuIndex, MuMuInstanceState state)
+    {
+        bool killedAny = false;
+        int?[] pids = [state.Pid, state.HeadlessPid];
+        foreach (int? pidOpt in pids)
+        {
+            if (pidOpt is not > 0 || pidOpt.Value == Environment.ProcessId)
+            {
+                continue;
+            }
+
+            try
+            {
+                using var proc = Process.GetProcessById(pidOpt.Value);
+                _logger.Warning("Force-killing hung MuMu instance {EmuIndex} process PID={Pid} ({Name})", emuIndex, pidOpt.Value, proc.ProcessName);
+                proc.Kill(entireProcessTree: true);
+                killedAny = true;
+            }
+            catch (ArgumentException)
+            {
+                // 进程已退出
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(ex, "Failed to force-kill MuMu instance {EmuIndex} process PID={Pid}", emuIndex, pidOpt.Value);
+            }
+        }
+
+        return killedAny;
+    }
+
+    private static async Task<bool> RunMuMuControlCommandAsync(string consolePath, string arguments, int timeoutMs, CancellationToken cancellationToken)
     {
         try
         {
@@ -843,7 +903,37 @@ public class EmulatorHelper
                 CreateNoWindow = true,
                 UseShellExecute = false,
             });
-            return process != null && process.WaitForExit(timeoutMs);
+            if (process is null)
+            {
+                return false;
+            }
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeoutMs);
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                if (process.ExitCode != 0)
+                {
+                    _logger.Warning("MuMu command '{Arguments}' exited with code {ExitCode}", arguments, process.ExitCode);
+                }
+
+                return process.ExitCode == 0;
+            }
+            catch (OperationCanceledException)
+            {
+                TryKillHelperProcess(process);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                return false;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -852,7 +942,7 @@ public class EmulatorHelper
         }
     }
 
-    private static (bool ProcessStarted, bool AndroidStarted)? QueryMuMuInstanceState(string consolePath, int emuIndex)
+    private static async Task<MuMuInstanceState?> QueryMuMuInstanceStateAsync(string consolePath, int emuIndex, CancellationToken cancellationToken)
     {
         try
         {
@@ -861,29 +951,88 @@ public class EmulatorHelper
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
             });
-            if (process == null)
+            if (process is null)
             {
                 return null;
             }
 
-            string output = process.StandardOutput.ReadToEnd();
-            if (!process.WaitForExit(5000) || string.IsNullOrWhiteSpace(output))
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(5000);
+            string output;
+            try
+            {
+                var readTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                output = await readTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                TryKillHelperProcess(process);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(output))
             {
                 return null;
             }
 
             using var doc = JsonDocument.Parse(output);
             var root = doc.RootElement;
-            bool processStarted = root.TryGetProperty("is_process_started", out var procProp) && procProp.GetBoolean();
-            bool androidStarted = root.TryGetProperty("is_android_started", out var androidProp) && androidProp.GetBoolean();
-            return (processStarted, androidStarted);
+            bool processStarted = root.TryGetProperty("is_process_started", out var procProp) && procProp.ValueKind == JsonValueKind.True;
+            bool androidStarted = root.TryGetProperty("is_android_started", out var androidProp) && androidProp.ValueKind == JsonValueKind.True;
+            int? pid = TryReadOptionalInt(root, "pid");
+            int? headlessPid = TryReadOptionalInt(root, "headless_pid");
+            return new MuMuInstanceState(processStarted, androidStarted, pid, headlessPid);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             _logger.Debug(ex, "Failed to query MuMu instance {EmuIndex} state", emuIndex);
             return null;
+        }
+    }
+
+    private static int? TryReadOptionalInt(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out var prop))
+        {
+            return null;
+        }
+
+        if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out int num))
+        {
+            return num;
+        }
+
+        if (prop.ValueKind == JsonValueKind.String && int.TryParse(prop.GetString(), out int parsed))
+        {
+            return parsed;
+        }
+
+        return null;
+    }
+
+    private static void TryKillHelperProcess(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception)
+        {
+            // Ignore races with process exit.
         }
     }
 

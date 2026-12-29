@@ -1166,9 +1166,10 @@ public class AsstProxy
                     break;
                 }
 
-                if (_runningState.Owner == RunOwner.TaskQueue && SettingsViewModel.GameSettings.AutoRestartEmulatorOnError)
+                if (_runningState.Owner == RunOwner.TaskQueue
+                    && SettingsViewModel.GameSettings.AutoRestartEmulatorOnError
+                    && Instances.TaskQueueViewModel.TryTriggerAutoRecovery("disconnect"))
                 {
-                    _ = Instances.TaskQueueViewModel.TriggerAutoRecoveryAsync("disconnect");
                     break;
                 }
 
