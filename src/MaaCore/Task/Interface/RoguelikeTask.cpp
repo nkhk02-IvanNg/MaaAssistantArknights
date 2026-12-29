@@ -233,44 +233,63 @@ bool asst::RoguelikeTask::set_params(const json::value& params)
     const auto& mode = m_config_ptr->get_mode();
 
     const std::string begin_task_name = theme + "@Roguelike@Begin";
+    const std::string click_to_start_task_name = theme + "@Roguelike@ClickToStartPoint";
     m_roguelike_task_ptr->set_tasks({ begin_task_name });
 
     const bool use_continue = m_config_ptr->get_continue_existing_run() && mode != RoguelikeMode::Collectible &&
                                 mode != RoguelikeMode::BlackFlowStartRun && mode != RoguelikeMode::CLP_PDS &&
                                 mode != RoguelikeMode::FindPlaytime;
     if (use_continue) {
-        const auto begin_task = Task.get(begin_task_name);
         const std::string themed_continue = theme + "@Roguelike@ContinueResume";
         const std::string continue_task =
             Task.get(themed_continue) != nullptr ? themed_continue : std::string("Roguelike@ContinueResume");
-        if (begin_task != nullptr && Task.get(continue_task) != nullptr) {
+        if (Task.get(continue_task) != nullptr) {
             const std::string abandon_task = theme + "@Roguelike@Abandon";
             const std::string exit_abandon_task = theme + "@Roguelike@ExitThenAbandon";
-            std::vector<std::string> reordered;
-            bool inserted = false;
-            for (const auto& next_name : begin_task->next) {
-                if (!inserted && (next_name == abandon_task || next_name == exit_abandon_task ||
-                                  next_name == "Roguelike@Abandon" || next_name == "Roguelike@ExitThenAbandon")) {
+            const std::string legacy_continue_task = theme + "@Roguelike@Continue";
+            auto is_replaced_entry = [&](const std::string& next_name) {
+                return next_name == abandon_task || next_name == "Roguelike@Abandon" ||
+                       next_name == exit_abandon_task || next_name == "Roguelike@ExitThenAbandon" ||
+                       next_name == legacy_continue_task || next_name == "Roguelike@Continue";
+            };
+            auto apply_continue_override = [&](const std::string& target_task_name, bool append_if_missing) {
+                const auto target_task = Task.get(target_task_name);
+                if (target_task == nullptr) {
+                    return;
+                }
+                std::vector<std::string> reordered;
+                bool inserted = false;
+                for (const auto& next_name : target_task->next) {
+                    if (is_replaced_entry(next_name)) {
+                        if (!inserted) {
+                            reordered.push_back(continue_task);
+                            inserted = true;
+                        }
+                        continue;
+                    }
+                    if (Task.get(next_name) != nullptr) {
+                        reordered.push_back(next_name);
+                    }
+                }
+                if (!inserted && append_if_missing) {
                     reordered.push_back(continue_task);
                     inserted = true;
                 }
-                if (next_name == abandon_task || next_name == "Roguelike@Abandon" ||
-                    next_name == exit_abandon_task || next_name == "Roguelike@ExitThenAbandon") {
-                    continue;
+                if (inserted) {
+                    m_roguelike_task_ptr->override_next(target_task_name, std::move(reordered));
                 }
-                if (Task.get(next_name) != nullptr) {
-                    reordered.push_back(next_name);
-                }
-            }
-            if (!inserted) {
-                reordered.push_back(continue_task);
-            }
-            m_roguelike_task_ptr->override_next(begin_task_name, std::move(reordered));
+            };
+
+            apply_continue_override(begin_task_name, true);
+            apply_continue_override(click_to_start_task_name, false);
             LogInfo << __FUNCTION__ << "enabled continue_existing_run using" << continue_task;
         }
     }
     else {
         m_roguelike_task_ptr->remove_override_next(begin_task_name);
+        if (Task.get(click_to_start_task_name) != nullptr) {
+            m_roguelike_task_ptr->remove_override_next(click_to_start_task_name);
+        }
     }
 
     if (mode == RoguelikeMode::Investment) {

@@ -304,6 +304,7 @@ bool BlackFlowLifecycleTaskPlugin::_run()
             return true;
         }
         m_stall_recovery_attempts = 0;
+        Task.set_task_base("BlackFlow@Roguelike@StrategyTerminalAction", "BlackFlow@Roguelike@ExitThenAbandon-Enter");
         Log.info("BlackFlow current floor recognized", "floor", floor, "area", area_name);
         report_outputs();
         return true;
