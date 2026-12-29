@@ -541,8 +541,6 @@ bool asst::InfrastProductionTask::opers_detect_with_swipe()
 
     constexpr int MaxSwipeTimes = 40;
     int swipe_times = 0;
-    int unchanged_pages = 0;
-    size_t prev_count = 0;
     while (swipe_times < MaxSwipeTimes) {
         if (need_exit()) {
             return false;
@@ -551,19 +549,8 @@ bool asst::InfrastProductionTask::opers_detect_with_swipe()
         Log.trace("opers_detect return", num);
 
         if (num == 0) {
-            if (m_all_available_opers.size() == prev_count) {
-                ++unchanged_pages;
-                if (unchanged_pages >= 2) {
-                    break;
-                }
-            }
-            else {
-                unchanged_pages = 0;
-            }
             break;
         }
-        prev_count = m_all_available_opers.size();
-        unchanged_pages = 0;
 
         // 异步在最后会多滑动一下，耽误的时间还不如用同步
         swipe_of_operlist();
@@ -1108,12 +1095,14 @@ bool asst::InfrastProductionTask::opers_choose()
 
     constexpr int MaxSwipeTimes = 40;
     int unchanged_pages = 0;
+    bool aborted_loop = false;
     std::string prev_page_sig;
     while (!m_optimal_combs.empty()) {
         if (need_exit()) {
             return false;
         }
         if (swipe_times >= MaxSwipeTimes || unchanged_pages >= 2) {
+            aborted_loop = true;
             LogWarn << __FUNCTION__ << "aborting opers_choose loop" << "facility" << facility_name()
                     << "swipe_times" << swipe_times << "unchanged_pages" << unchanged_pages;
             for (const auto& comb : m_optimal_combs) {
@@ -1248,6 +1237,11 @@ bool asst::InfrastProductionTask::opers_choose()
 
     if (swipe_times) {
         swipe_to_the_left_of_operlist(swipe_times + 1);
+    }
+    if (aborted_loop && count == 0 && !m_optimal_combs.empty()) {
+        LogWarn << __FUNCTION__ << "no operator selected before loop abort, retrying with failed ids excluded"
+                << "facility" << facility_name();
+        return false;
     }
     count += static_cast<int>(select_abyssal_hunters(abyssal_hunter_ids));
     LogTrace << __FUNCTION__ << "| count" << count << "cur_max_num_of_opers" << cur_max_num_of_opers;

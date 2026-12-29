@@ -19,6 +19,7 @@ enum class FacilityPlanMode
     Default,
     Custom,
     Rotation,
+    HarvestOnly,
 };
 
 enum class FacilityStep
@@ -87,10 +88,16 @@ inline std::optional<std::vector<FacilityStep>>
 
     if (mode != FacilityPlanMode::Default) {
         const std::unordered_set<std::string> rotation_skips = { "Dorm", "Power", "Office", "Control", "Recycle" };
+        const std::unordered_set<std::string> harvest_only_skips = {
+            "Dorm", "Power", "Office", "Control", "Recycle", "Processing", "Training", "AssistantChange",
+        };
         std::vector<FacilityStep> result;
         result.reserve(facilities.size());
         for (const auto& facility : facilities) {
             if (mode == FacilityPlanMode::Rotation && rotation_skips.contains(facility)) {
+                continue;
+            }
+            if (mode == FacilityPlanMode::HarvestOnly && harvest_only_skips.contains(facility)) {
                 continue;
             }
             result.emplace_back(*to_step(facility));

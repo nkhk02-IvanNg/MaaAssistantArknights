@@ -35,6 +35,12 @@
                         TooltipText="{DynamicResource Infrast.Mode.Rotation.Tip}"
                         Visibility="{c:Binding 'InfrastMode == taskQueue_vms:InfrastMode.Rotation',
                                                Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}" />
+                    <controls:TooltipBlock
+                        VerticalAlignment="Center"
+                        d:Visibility="Collapsed"
+                        TooltipText="{DynamicResource Infrast.Mode.HarvestOnly.Tip}"
+                        Visibility="{c:Binding 'InfrastMode == taskQueue_vms:InfrastMode.HarvestOnly',
+                                               Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}" />
                 </StackPanel>
                 <ComboBox
                     VerticalContentAlignment="Center"
@@ -159,56 +165,56 @@
                                            Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Mfg"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Mfg}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding MfgThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Trade"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Trade}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding TradeThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Power"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Power}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding PowerThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Control"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Control}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding ControlThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Reception"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Reception}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding ReceptionThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Office"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Office}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding OfficeThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Dorm"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Dorm}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
                         Value="{Binding DormFacilityThreshold}" />
                     <hc:NumericUpDown
                         Margin="2"
-                        hc:InfoElement.Title="Training"
+                        hc:InfoElement.Title="{DynamicResource Infrast.Room.Training}"
                         hc:TitleElement.TitlePlacement="Left"
                         Maximum="100"
                         Minimum="0"
@@ -328,7 +334,11 @@
             <CheckBox Margin="0,10" IsChecked="{Binding ReceptionSendClue}">
                 <controls:TextBlock Text="{DynamicResource Infrast.Reception.SendClue}" TextWrapping="Wrap" />
             </CheckBox>
-            <CheckBox Margin="0,10" IsChecked="{Binding ContinueTraining}">
+            <CheckBox
+                Margin="0,10"
+                IsChecked="{Binding ContinueTraining}"
+                Visibility="{c:Binding 'InfrastMode != taskQueue_vms:InfrastMode.HarvestOnly',
+                                       Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">
                 <controls:TextBlock Text="{DynamicResource Infrast.ContinueTraining}" TextWrapping="Wrap" />
             </CheckBox>
             <StackPanel HorizontalAlignment="Left" Visibility="{c:Binding 'InfrastMode == taskQueue_vms:InfrastMode.Normal', Source={x:Static taskQueue_vms:InfrastTaskUserControlModel.Instance}}">

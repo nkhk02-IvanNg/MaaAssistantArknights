@@ -18,6 +18,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using JetBrains.Annotations;
 using MaaWpfGui.Configuration.Single.MaaTask;
 using MaaWpfGui.Constants;
@@ -187,7 +188,19 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
     public int DormThreshold
     {
         get => GetTaskConfig<InfrastTask>().DormThreshold;
-        set => SetTaskConfig<InfrastTask>(t => t.DormThreshold == value, t => t.DormThreshold = value);
+        set {
+            if (SetTaskConfig<InfrastTask>(t => t.DormThreshold == value, t => t.DormThreshold = value))
+            {
+                NotifyOfPropertyChange(nameof(MfgThreshold));
+                NotifyOfPropertyChange(nameof(TradeThreshold));
+                NotifyOfPropertyChange(nameof(PowerThreshold));
+                NotifyOfPropertyChange(nameof(ControlThreshold));
+                NotifyOfPropertyChange(nameof(ReceptionThreshold));
+                NotifyOfPropertyChange(nameof(OfficeThreshold));
+                NotifyOfPropertyChange(nameof(DormFacilityThreshold));
+                NotifyOfPropertyChange(nameof(TrainingThreshold));
+            }
+        }
     }
 
     public bool UseFacilityThresholds
@@ -255,7 +268,7 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
         return cfg.DormThreshold;
     }
 
-    private void SetFacilityThreshold(string key, int value)
+    private void SetFacilityThreshold(string key, int value, [CallerMemberName] string propertyName = "")
     {
         int clamped = Math.Clamp(value, 0, 100);
         SetTaskConfig<InfrastTask>(
@@ -263,7 +276,8 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
             t => {
                 t.FacilityThresholds ??= new();
                 t.FacilityThresholds[key] = clamped;
-            });
+            },
+            propertyName);
     }
 
     /// <summary>

@@ -190,9 +190,10 @@ bool asst::InfrastTask::set_params(const json::value& params)
             facilities.emplace_back(facility_json.as_string());
         }
 
-        const auto plan_mode = mode == Mode::Default  ? infrast::FacilityPlanMode::Default
-                               : mode == Mode::Custom ? infrast::FacilityPlanMode::Custom
-                                                      : infrast::FacilityPlanMode::Rotation;
+        const auto plan_mode = mode == Mode::Default       ? infrast::FacilityPlanMode::Default
+                               : mode == Mode::Custom      ? infrast::FacilityPlanMode::Custom
+                               : mode == Mode::HarvestOnly ? infrast::FacilityPlanMode::HarvestOnly
+                                                           : infrast::FacilityPlanMode::Rotation;
         const auto plan = infrast::build_facility_plan(plan_mode, facilities);
         if (!plan) {
             Log.error(__FUNCTION__, "| Unknown facility in configuration");
