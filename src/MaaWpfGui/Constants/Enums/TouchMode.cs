@@ -41,4 +41,9 @@ public enum TouchMode
     /// ModAVD 宿主侧触控（modavd_extras 库），不可用时 Core 自动降级为 MaaTouch。
     /// </summary>
     ModAvdExtras = 5,
+
+    /// <summary>
+    /// WSA 增强触控（自动换算 WSA freeform 窗口坐标，优先 MaaTouch-WSA-extra，按需回退 Win32 宿主 AnchoredTouch，不回退 ADB）。
+    /// </summary>
+    WsaExtras = 6,
 }

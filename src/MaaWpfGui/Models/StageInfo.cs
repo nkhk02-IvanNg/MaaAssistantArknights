@@ -69,6 +69,11 @@ public class StageInfo : CombinedData
     public string? Drop { get; set; } = null;
 
     /// <summary>
+    /// Gets or sets the orundum farming efficiency (orundum per sanity); positive value takes precedence over <see cref="Drop"/> in stage tips.
+    /// </summary>
+    public decimal? OrundumEfficiency { get; set; } = null;
+
+    /// <summary>
     /// Gets or sets the stage drops grouped by stage (e.g. for chip stages PR-A-1 and PR-A-2)
     /// Each sub-list represents drops for one stage variant
     /// Example: [[drop1_stageA, drop2_stageA], [drop1_stageB, drop2_stageB]]
@@ -84,6 +89,12 @@ public class StageInfo : CombinedData
     /// 构造时用于 DropGroups 各掉落数字与 Tip 模板占位符着色的画刷资源 key，序号与 DropGroups 组内掉落序一致。
     /// </summary>
     public List<string>? DropBrushKeys { get; set; } = null;
+
+    /// <summary>
+    /// 按权重折算汇总后追加到 Tip 末尾的库存项列表（物品 ID 与折算权重），
+    /// 适用于单物品库存（如龙门币）或多种物品折算为单一总值的库存（如作战记录折算为经验）。
+    /// </summary>
+    public List<(string ItemId, int Weight)>? WeightedDrops { get; set; } = null;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StageInfo"/> class.
@@ -114,7 +125,8 @@ public class StageInfo : CombinedData
     /// <param name="tipArgKeys">Tip 模板占位符的本地化 key，序号与 dropGroups 掉落序一致</param>
     /// <param name="dropBrushKeys">DropGroups 各掉落数字与占位符着色的画刷资源 key，序号与 dropGroups 组内掉落序一致</param>
     /// <param name="localizationKey">Display 的本地化 key；为 null 时回退用 <paramref name="stageName"/> 作为本地化 key</param>
-    public StageInfo(string stageName, string tipLocalizationKey, IEnumerable<DayOfWeek> openDaysOfWeek, StageActivityInfo activity, List<List<string>>? dropGroups = null, List<string>? tipArgKeys = null, List<string>? dropBrushKeys = null, string? localizationKey = null)
+    /// <param name="weightedDrops">按权重折算汇总后追加到 Tip 末尾的库存项列表（物品 ID 与折算权重）</param>
+    public StageInfo(string stageName, string tipLocalizationKey, IEnumerable<DayOfWeek> openDaysOfWeek, StageActivityInfo activity, List<List<string>>? dropGroups = null, List<string>? tipArgKeys = null, List<string>? dropBrushKeys = null, string? localizationKey = null, List<(string ItemId, int Weight)>? weightedDrops = null)
     {
         var displayKey = localizationKey ?? stageName;
         Value = stageName;
@@ -125,6 +137,7 @@ public class StageInfo : CombinedData
         DropGroups = dropGroups;
         TipArgKeys = tipArgKeys;
         DropBrushKeys = dropBrushKeys;
+        WeightedDrops = weightedDrops;
 
         if (!string.IsNullOrEmpty(tipLocalizationKey))
         {

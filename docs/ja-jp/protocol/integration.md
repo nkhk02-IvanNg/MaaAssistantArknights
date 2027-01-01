@@ -1631,8 +1631,14 @@ Sarkaz テーマ、Investment モード、 ｢破棘成金分隊｣ または �
 ::: field task_names  
 @type array<string>  
 @required  
-配列内の最初の一致（および後続の next など）でタスクを実行。複数のタスクを実行したい場合は、Custom task を複数回 append できます。  
+配列内の最初の一致（および後続の next など）でタスクを実行。複数のタスクを順番に実行したい場合は、`sequential` を `true` にするか、Custom task を複数回 append できます。  
 シークレットフロント（`MiniGame@SecretFront`）の連結形式に対応：`MiniGame@SecretFront@Begin@Ending[A-E](@イベント名)?`。イベント名は省略可（支援作战平台 / 游侠 / 诡影迷踪）、例：`MiniGame@SecretFront@Begin@EndingA@支援作战平台`。  
+:::  
+::: field sequential  
+@type boolean  
+@default false  
+@optional  
+`task_names` 内の各タスクを配列順に実行するかどうか。`true` の場合、同じタスクチェーン内で順番に実行され、いずれかが失敗すると後続タスクを中止します。`false` の場合は最初に一致したタスクのみ実行します。実行中の変更には非対応。  
 :::  
 ::: field params  
 @type object  
@@ -1899,7 +1905,7 @@ AsstBool ASSTAPI AsstSetInstanceOption(AsstHandle handle, AsstInstanceOptionKey 
 @type string  
 @default minitouch  
 @optional  
-タッチ モード設定。可能な値：minitouch | maatouch | adb | MacPlayTools | MumuExtras | ModAvdExtras | MaaFw（`MaaFwAdb` は廃止済みで、指定時は自動的に `maatouch` にフォールバックします）。MaaFw の場合は対応する `AsstSetConnectionExtras` の呼び出しが必須です。MumuExtras または ModAvdExtras で拡張タッチを有効にする場合も `AsstSetConnectionExtras` を呼び出す必要があり、未設定または利用不可時はそれぞれ `minitouch` / `maatouch` にフォールバックします。デフォルト minitouch。列挙値：2。  
+タッチ モード設定。可能な値：minitouch | maatouch | adb | MacPlayTools | MumuExtras | ModAvdExtras | WsaExtras | MaaFw（`MaaFwAdb` は廃止済みで、指定時は自動的に `maatouch` にフォールバックします）。MaaFw の場合は対応する `AsstSetConnectionExtras` の呼び出しが必須です。MumuExtras または ModAvdExtras で拡張タッチを有効にする場合も `AsstSetConnectionExtras` を呼び出す必要があり、未設定または利用不可時はそれぞれ `minitouch` / `maatouch` にフォールバックします。Windows で `WSA` 接続設定と併用して WsaExtras を選択すると WSA ウィンドウキャプチャおよびフリーフォームタッチが有効になり、`AsstSetConnectionExtras` の `WSA` キーで詳細設定を渡せます。デフォルト minitouch。列挙値：2。  
 :::  
 ::: field DeploymentWithPause  
 @type boolean  
@@ -1919,7 +1925,7 @@ AdbLite を使用するかどうか。可能な値："0" または "1"。列挙�
 ::: field ClientType  
 @type string  
 @optional  
-クライアント種別（ゲームチャネル）。ほとんどの接続設定では不要です。`AsstConnect` / `AsstAsyncConnect` に渡す `config` が、接続時に実行するコマンド内で `[PackageName]` を使用する場合にのみ、接続前に `AsstSetInstanceOption(..., ClientType, ...)` を設定してください。現在の組み込み設定では、`Androws` と `WSA` の `displayId` 取得のみがこの値に依存します。このオプションは StartUp / CloseDown などのタスクパラメータ `client_type` を置き換えるものではありません。列挙値：6。  
+クライアント種別（ゲームチャネル）。ほとんどの接続設定では不要です。`AsstConnect` / `AsstAsyncConnect` に渡す `config` が、接続時に実行するコマンド内で `[PackageName]` を使用する場合にのみ、接続前に `AsstSetInstanceOption(..., ClientType, ...)` を設定してください。現在の組み込み設定では、`Androws`、`WSA`、`WSAOld` のみがこの値に依存します。このオプションは StartUp / CloseDown などのタスクパラメータ `client_type` を置き換えるものではありません。列挙値：6。  
 :::  
 ::::
 
@@ -1970,6 +1976,11 @@ JSON 値
   ModAVD スクリーンショット強化およびタッチパラメータ
 
   [ModAvdExtra.cs](https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/dev-v2/src/MaaWpfGui/Models/EmulatorConnectionExtra/ModAvdExtra.cs) を参照してください
+
+- `WSA`  
+  Windows 向け WSA ウィンドウスクリーンショット強化およびホスト入力パラメータ（接続設定が `WSA` かつ `TouchMode` が `WsaExtras` の場合のみ有効）
+
+  [WsaExtra.cs](https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/dev-v2/src/MaaWpfGui/Models/EmulatorConnectionExtra/WsaExtra.cs) を参照してください
 
 - `ARPS`  
   ARPS スクリーンショットパラメータ

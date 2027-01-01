@@ -207,6 +207,11 @@ public class AsstProxy
         AsstSetConnectionExtras("ModAVD", extras);
     }
 
+    private static void AsstSetConnectionExtrasWsa(string extras)
+    {
+        AsstSetConnectionExtras("WSA", extras);
+    }
+
     private static void AsstSetConnectionExtrasArps(string extras)
     {
         AsstSetConnectionExtras("ARPS", extras);
@@ -259,7 +264,7 @@ public class AsstProxy
                 readSize = MaaService.AsstGetImage(handle, ptr, (ulong)buffer.Length);
             }
 
-            if (readSize == MaaService.AsstGetNullSize())
+            if (readSize == 0 || readSize == MaaService.AsstGetNullSize())
             {
                 return null;
             }
@@ -341,7 +346,7 @@ public class AsstProxy
             readSize = MaaService.AsstGetImageBgr(handle, ptr, TotalSize);
         }
 
-        if (readSize == MaaService.AsstGetNullSize())
+        if (readSize != TotalSize)
         {
             ArrayPool<byte>.Shared.Return(buffer);
             return null;
@@ -547,6 +552,10 @@ public class AsstProxy
         {
             string pcPlatformRes = Path.Combine(mainRes, "platform_diff", "PC", "resource");
             loaded &= LoadResIfExists(pcPlatformRes);
+            if (clientType is not ClientType.Official and not ClientType.Bilibili)
+            {
+                loaded &= LoadResIfExists(Path.Combine(mainRes, "platform_diff", "PC", "global", clientType.ToCustomString(), "resource"));
+            }
         }
 
         return loaded;
@@ -988,12 +997,12 @@ public class AsstProxy
                 Instances.TaskQueueViewModel.Running = false;
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
             case AsstMsg.AllTasksCompleted:
-            case AsstMsg.AsyncCallInfo:
             case AsstMsg.Destroyed:
             case AsstMsg.TaskChainError:
             case AsstMsg.TaskChainStopped:
                 Instances.TaskQueueViewModel.Running = false;
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
+            case AsstMsg.AsyncCallInfo:
             case AsstMsg.TaskChainExtraInfo:
                 ProcTaskChainMsg(msg, details);
                 break;
@@ -1208,7 +1217,8 @@ public class AsstProxy
 
                     StringBuilder fastestScreencapStringBuilder = new();
                     string color = UiLogColor.Trace;
-                    if (int.TryParse(costString, out var timeCost))
+                    bool costParsed = int.TryParse(costString, out var timeCost);
+                    if (costParsed)
                     {
                         switch (timeCost)
                         {
@@ -1318,6 +1328,12 @@ public class AsstProxy
                             }
 
                             break;
+                    }
+
+                    // 按实际最快截图方式判定：WsaExtras 耗时 < 100ms 时着专属色，不参与 needToStop 以免误停任务。
+                    if (costParsed && method == "WsaExtras" && timeCost < 100)
+                    {
+                        color = UiLogColor.WsaSpecialScreenshot;
                     }
 
                     fastestScreencapStringBuilder.Insert(0, LocalizationHelper.GetStringFormat("Asst.Connection.FastestWayToScreencap", costString, method));
@@ -1444,7 +1460,7 @@ public class AsstProxy
                 default:
                     {
                         // 高配电脑未开截图增强时耗时也常在 100ms 以上，此档不告警，仅提示可优化
-                        if (avgInt >= 100 && SettingsViewModel.ConnectSettings.ScreencapMethod is not ("MumuExtras" or "LDExtras" or "ModAvdExtras" or "ARPS"))
+                        if (avgInt >= 100 && SettingsViewModel.ConnectSettings.ScreencapMethod is not ("MumuExtras" or "LDExtras" or "ModAvdExtras" or "WsaExtras" or "ARPS"))
                         {
                             AddLog(LocalizationHelper.GetStringFormat("Asst.Connection.FastestWayToScreencap.InfoTip", avgInt), UiLogColor.Info);
                         }
@@ -3626,34 +3642,6 @@ public class AsstProxy
     {
         _lastConnectionError = string.Empty;
 
-        if (ConnectSettingsUserControlModel.Instance.ExtraConfig is MuMu12Extra mumu12)
-        {
-            AsstSetConnectionExtrasMuMu(mumu12.Config);
-        }
-        else if (ConnectSettingsUserControlModel.Instance.ExtraConfig is LDPlayerExtra ldPlayer)
-        {
-            AsstSetConnectionExtrasLdPlayer(ldPlayer.Config);
-        }
-        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ModAvdExtra modAvd)
-        {
-            AsstSetConnectionExtrasModAvd(modAvd.Config);
-        }
-        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ArpsExtra arps)
-        {
-            AsstSetConnectionExtrasArps(arps.Config);
-        }
-
-        switch (SettingsViewModel.ConnectSettings.ConnectConfig)
-        {
-            case ConnectConfig.WSA:
-            case ConnectConfig.Androws:
-                AsstSetInstanceOption(InstanceOptionKey.ClientType, SettingsViewModel.GameSettings.ClientType.ToCustomString());
-                break;
-            default:
-                AsstSetInstanceOption(InstanceOptionKey.ClientType, string.Empty);
-                break;
-        }
-
         if (SettingsViewModel.ConnectSettings.AutoDetectConnection)
         {
             if (!AutoDetectConnection(ref error))
@@ -3661,6 +3649,14 @@ public class AsstProxy
                 return false;
             }
         }
+
+        // 必须在自动探测之后下发：AutoDetectConnection 可能把 ConnectConfig / ConnectAddress
+        // 换成另一个模拟器（例如从其他预设探测到 WSA）。若在下发连接前就取 Extras 与 ClientType，
+        // 核心收到的仍是探测前的旧配置 —— 切到 WSA 时会拿不到 WsaExtra（窗口抓帧/触控退回通用实现）
+        // 也拿不到 ClientType（游戏包名/窗口名匹配失败）。
+        // 对 MuMu12 / LDPlayer / ModAVD 无副作用：探测只会把 ConnectConfig 改成它们之一，
+        // 那时取到的正是探测结果对应的 Extras，与探测前保持一致的语义，链路反而更一致。
+        ApplyConnectionExtras();
 
         if (Connected && _connectedAdb == SettingsViewModel.ConnectSettings.AdbPath &&
             _connectedAddress == SettingsViewModel.ConnectSettings.ConnectAddress)
@@ -3755,6 +3751,46 @@ public class AsstProxy
         }
 
         return ret;
+    }
+
+    /// <summary>
+    /// 下发当前连接配置对应的模拟器 Extras 与实例选项 <see cref="InstanceOptionKey.ClientType"/>。
+    /// 必须在自动探测之后调用，否则核心拿到的是探测前的旧预设。
+    /// </summary>
+    private void ApplyConnectionExtras()
+    {
+        if (ConnectSettingsUserControlModel.Instance.ExtraConfig is MuMu12Extra mumu12)
+        {
+            AsstSetConnectionExtrasMuMu(mumu12.Config);
+        }
+        else if (ConnectSettingsUserControlModel.Instance.ExtraConfig is LDPlayerExtra ldPlayer)
+        {
+            AsstSetConnectionExtrasLdPlayer(ldPlayer.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ModAvdExtra modAvd)
+        {
+            AsstSetConnectionExtrasModAvd(modAvd.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is WsaExtra wsa)
+        {
+            AsstSetConnectionExtrasWsa(wsa.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ArpsExtra arps)
+        {
+            AsstSetConnectionExtrasArps(arps.Config);
+        }
+
+        switch (SettingsViewModel.ConnectSettings.ConnectConfig)
+        {
+            case ConnectConfig.WSA:
+            case ConnectConfig.WSAOld:
+            case ConnectConfig.Androws:
+                AsstSetInstanceOption(InstanceOptionKey.ClientType, SettingsViewModel.GameSettings.ClientType.ToCustomString());
+                break;
+            default:
+                AsstSetInstanceOption(InstanceOptionKey.ClientType, string.Empty);
+                break;
+        }
     }
 
     private static bool AutoDetectConnection(ref string error)
@@ -4060,6 +4096,26 @@ public class AsstProxy
                 : null,
         };
 
+        var (type, param) = task.Serialize();
+        return AsstAppendTaskWithEncoding(TaskType.MiniGame, type, param) && AsstStart();
+    }
+
+    /// <summary>
+    /// 按顺序提交多条小游戏自定义任务并在单条任务链内依次执行。
+    /// </summary>
+    /// <param name="taskNames">要依次执行的任务名列表（tasks.json 中的 key）。</param>
+    /// <returns>追加并启动成功时返回 true。</returns>
+    public bool AsstMiniGame(IReadOnlyList<string> taskNames)
+    {
+        if (taskNames.Count == 0)
+        {
+            return false;
+        }
+
+        var task = new AsstCustomTask {
+            CustomTasks = [.. taskNames],
+            Sequential = taskNames.Count > 1 ? true : null,
+        };
         var (type, param) = task.Serialize();
         return AsstAppendTaskWithEncoding(TaskType.MiniGame, type, param) && AsstStart();
     }

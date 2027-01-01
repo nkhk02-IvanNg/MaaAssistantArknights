@@ -1631,8 +1631,14 @@ Tag 等级（大于等于 3）和对应的希望招募时限，单位为分钟�
 ::: field task_names  
 @type array<string>  
 @required  
-执行数组中第一个匹配上的任务（及后续 next 等）。若想执行多个任务，可多次 append Custom task。  
+执行数组中第一个匹配上的任务（及后续 next 等）。若想按顺序执行多个任务，可将 `sequential` 设为 `true`，或多次 append Custom task。  
 支持秘密前线（`MiniGame@SecretFront`）拼接形式：`MiniGame@SecretFront@Begin@Ending[A-E](@事件名)?`，事件名可选（支援作战平台 / 游侠 / 诡影迷踪），例如 `MiniGame@SecretFront@Begin@EndingA@支援作战平台`。  
+:::  
+::: field sequential  
+@type boolean  
+@default false  
+@optional  
+是否按数组顺序依次执行 `task_names` 中的每个任务。设为 `true` 时，各任务在同一任务链内依次执行，任一项失败时中止后续任务；为 `false` 时仅执行第一个匹配上的任务。不支持运行中修改。  
 :::  
 ::: field params  
 @type object  
@@ -1899,7 +1905,7 @@ AsstBool ASSTAPI AsstSetInstanceOption(AsstHandle handle, AsstInstanceOptionKey 
 @type string  
 @default minitouch  
 @optional  
-触控模式设置。可选值：minitouch | maatouch | adb | MacPlayTools | MumuExtras | ModAvdExtras | MaaFw（`MaaFwAdb` 已弃用，传入时自动回退至 `maatouch`）。选择 MaaFw 时必须相应调用 `AsstSetConnectionExtras`；选择 MumuExtras 或 ModAvdExtras 时启用增强触控需调用 `AsstSetConnectionExtras`，未设置或不可用时分别自动降级为 `minitouch` / `maatouch`。默认 minitouch。枚举值：2。  
+触控模式设置。可选值：minitouch | maatouch | adb | MacPlayTools | MumuExtras | ModAvdExtras | WsaExtras | MaaFw（`MaaFwAdb` 已弃用，传入时自动回退至 `maatouch`）。选择 MaaFw 时必须相应调用 `AsstSetConnectionExtras`；选择 MumuExtras 或 ModAvdExtras 时启用增强触控需调用 `AsstSetConnectionExtras`，未设置或不可用时分别自动降级为 `minitouch` / `maatouch`；Windows 下选择 WsaExtras 并配合 `WSA` 连接配置时启用 WSA 窗口截图与自由窗口触控，可通过 `AsstSetConnectionExtras` 传入 `WSA` 参数。默认 minitouch。枚举值：2。  
 :::  
 ::: field DeploymentWithPause  
 @type boolean  
@@ -1919,7 +1925,7 @@ AsstBool ASSTAPI AsstSetInstanceOption(AsstHandle handle, AsstInstanceOptionKey 
 ::: field ClientType  
 @type string  
 @optional  
-客户端类型（游戏渠道）。大多数连接配置不需要设置。仅当传给 `AsstConnect` / `AsstAsyncConnect` 的 `config` 在连接阶段命令里使用 `[PackageName]` 时，才需要在连接前调用 `AsstSetInstanceOption(..., ClientType, ...)`。当前内置配置仅 `Androws` 和 `WSA` 的 `displayId` 查询依赖该值。该选项不替代 StartUp / CloseDown 等任务参数里的 `client_type`。枚举值：6。  
+客户端类型（游戏渠道）。大多数连接配置不需要设置。仅当传给 `AsstConnect` / `AsstAsyncConnect` 的 `config` 在连接阶段命令里使用 `[PackageName]` 时，才需要在连接前调用 `AsstSetInstanceOption(..., ClientType, ...)`。当前内置配置仅 `Androws`、`WSA` 和 `WSAOld` 依赖该值。该选项不替代 StartUp / CloseDown 等任务参数里的 `client_type`。枚举值：6。  
 :::  
 ::::
 
@@ -1970,6 +1976,11 @@ JSON 值
   ModAVD 截图增强和触控参数
 
   请参考 [ModAvdExtra.cs](https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/dev-v2/src/MaaWpfGui/Models/EmulatorConnectionExtra/ModAvdExtra.cs)
+
+- `WSA`  
+  Windows 下 WSA 窗口截图增强和宿主输入参数（仅在连接配置为 `WSA` 且触控模式为 `WsaExtras` 时生效）
+
+  请参考 [WsaExtra.cs](https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/dev-v2/src/MaaWpfGui/Models/EmulatorConnectionExtra/WsaExtra.cs)
 
 - `ARPS`  
   ARPS 截图参数

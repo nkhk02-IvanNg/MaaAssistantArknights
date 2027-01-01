@@ -177,9 +177,14 @@ public class TaskQueueViewModel : Screen
                     TaskItemViewModels[i].Index = i;
                 }
 
-                if (TaskSettingVisibilities.CurrentIndex == oldIndex)
+                int currentIndex = TaskSettingVisibilities.CurrentIndex;
+                if (currentIndex == oldIndex)
                 {
                     TaskSettingVisibilities.CurrentIndex = newIndex;
+                }
+                else if (currentIndex >= start && currentIndex <= end)
+                {
+                    TaskSettingVisibilities.CurrentIndex = currentIndex + (oldIndex < newIndex ? -1 : 1);
                 }
             }
             else if (e.Action == NotifyCollectionChangedAction.Add)
@@ -200,12 +205,13 @@ public class TaskQueueViewModel : Screen
             {
                 foreach (var item in e.OldItems?.OfType<TaskItemViewModel>() ?? [])
                 {
-                    (item as IDisposable)?.Dispose(); // 释放事件订阅; 暂未支持TaskItemViewModels.clear()
+                    (item as IDisposable)?.Dispose(); // 释放事件订阅
                 }
 
+                int currentIndex = TaskSettingVisibilities.CurrentIndex;
                 if (e.OldStartingIndex >= 0 && e.OldStartingIndex < ConfigFactory.CurrentConfig.TaskQueue.Count)
                 {
-                    TaskSettingVisibilities.SetTaskSettingVisible(ConfigFactory.CurrentConfig.TaskQueue[e.OldStartingIndex], false);
+                    TaskSettingVisibilities.Set(e.OldStartingIndex, false);
                     ConfigFactory.CurrentConfig.TaskQueue.RemoveAt(e.OldStartingIndex);
                 }
 
@@ -214,11 +220,15 @@ public class TaskQueueViewModel : Screen
                 {
                     TaskItemViewModels[i].Index = i;
                 }
-                if (e.OldStartingIndex == TaskSettingVisibilities.CurrentIndex)
+                if (e.OldStartingIndex == currentIndex)
                 {
                     var task = TaskItemViewModels.FirstOrDefault(i => i.Index == e.OldStartingIndex);
                     task ??= TaskItemViewModels.FirstOrDefault(i => i.Index == e.OldStartingIndex - 1);
                     task?.EnableSetting = true;
+                }
+                else if (e.OldStartingIndex < currentIndex)
+                {
+                    TaskSettingVisibilities.CurrentIndex = currentIndex - 1;
                 }
 
                 NotifyTaskMoveAvailability();
@@ -1110,7 +1120,8 @@ public class TaskQueueViewModel : Screen
                 restartDateTime = restartDateTime.AddDays(1);
             }
 
-            if (currentTime == restartDateTime && Instances.SettingsViewModel.CurrentConfiguration != timer.Config)
+            if (currentTime == restartDateTime && SettingsViewModel.TimerSettings.CustomConfig &&
+                Instances.SettingsViewModel.CurrentConfiguration != timer.Config)
             {
                 timeToChangeConfig = true;
                 configIndex = i;
@@ -1199,8 +1210,7 @@ public class TaskQueueViewModel : Screen
 
     private void HandleConfigChange(int timerIndex)
     {
-        if (SettingsViewModel.TimerSettings.CustomConfig &&
-            (_runningState.GetIdle() || SettingsViewModel.TimerSettings.ForceScheduledStart))
+        if (_runningState.GetIdle() || SettingsViewModel.TimerSettings.ForceScheduledStart)
         {
             Instances.SettingsViewModel.CurrentConfiguration = SettingsViewModel.TimerSettings.TimerList[timerIndex].Config;
         }
@@ -2089,7 +2099,7 @@ public class TaskQueueViewModel : Screen
             return;
         }
         newTask.Name = newTask.NameOrTaskType + " (2)";
-        newTask.ClearInstanceRecords();
+        newTask.ClearTaskData();
         ConfigFactory.CurrentConfig.TaskQueue.Insert(index + 1, newTask);
         TaskItemViewModels.Insert(index + 1, new TaskItemViewModel(oldTask.IsEnable));
         AddLog(LocalizationHelper.GetStringFormat("TaskQueue.TaskCopied", newTask.NameOrTaskType), UiLogColor.Info);
@@ -2278,6 +2288,12 @@ public class TaskQueueViewModel : Screen
                 MessageBoxImage.Warning);
             if (result == MessageBoxResult.Yes && _runningState.GetIdle())
             {
+                // Clear 只发出 Reset 通知，届时已无法取回旧条目。
+                foreach (IDisposable item in TaskItemViewModels)
+                {
+                    item.Dispose();
+                }
+
                 TaskItemViewModels.Clear();
             }
 
@@ -2911,6 +2927,7 @@ public class TaskQueueViewModel : Screen
                 _logger.Error(ex, "Failed to serialize task {TaskType} ({TaskName})", item.TaskType, item.NameOrTaskType);
                 serializeFailed = true;
                 AddLog(LocalizationHelper.GetStringFormat("TaskQueue.TaskSerialize.Error", LocalizationHelper.GetString(item.TaskType.LocalizationKey()), item.NameOrTaskType) + "\n" + ex.Message, UiLogColor.Error);
+                SetTaskItemStatus(index, TaskItemStatus.Error);
             }
         }
 

@@ -106,6 +106,7 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
         (ConnectConfig.XYAZ, "Connection.Config.XYAZ"),
         (ConnectConfig.PC, "Connection.Config.PC"),
         (ConnectConfig.WSA, "Connection.Config.WSA"),
+        (ConnectConfig.WSAOld, "Connection.Config.WSAOld"),
         (ConnectConfig.Compatible, "Connection.Config.Compatible"),
         (ConnectConfig.SecondResolution, "Connection.Config.SecondResolution"),
         (ConnectConfig.GeneralWithoutScreencapErr, "Connection.Config.GeneralWithoutScreencapErr"),
@@ -284,6 +285,7 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
         ConnectConfig.MuMuEmulator12 => _extras.Mumu12,
         ConnectConfig.PC => _extras.Win32,
         ConnectConfig.ModAVD => _extras.ModAvd,
+        ConnectConfig.WSA => _extras.Wsa,
         ConnectConfig.ARPS => _extras.Arps,
         _ => null,
     };
@@ -299,6 +301,8 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
         public Models.EmulatorConnectionExtra.Win32Extra Win32 { get; set; } = new();
 
         public ModAvdExtra ModAvd { get; set; } = new();
+
+        public WsaExtra Wsa { get; set; } = new();
 
         public ArpsExtra Arps { get; set; } = new();
 
@@ -420,7 +424,8 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
             { "Nox", ["127.0.0.1:62001", "127.0.0.1:59865"] },
             { "XYAZ", ["127.0.0.1:21503"] },
             { "Androws", ["127.0.0.1:5555"] },
-            { "WSA", ["127.0.0.1:58526"] },
+            { "WSA", ["127.0.0.1:58526", "127.0.0.1:55826"] },
+            { "WSAOld", ["127.0.0.1:58526"] },
 
             // ModAVD 默认端口段：控制台 20000 + 10 × 编号，adb = 控制台 + 1
             { "ModAVD", ["127.0.0.1:20001", "127.0.0.1:20011", "127.0.0.1:20021"] },
@@ -548,6 +553,15 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
                 _extras.ModAvd.RootPath = root;
             }
 
+            return true;
+        }
+
+        // Use the selected WSA instance's endpoint instead of an unrelated device from `adb devices`.
+        // WSA 允许用户自定义端口（如 55826），该地址未必出现在 `adb devices` 里；
+        // 若在这里丢弃，后续会一路回退到默认端口（58526）而连不上。
+        if (selectedEmulator?.EmulatorName == ConnectConfig.WSA && !string.IsNullOrEmpty(selectedEmulator.Address))
+        {
+            ConnectAddress = selectedEmulator.Address;
             return true;
         }
 
@@ -876,7 +890,8 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
         (TouchMode.MiniTouch, "Connection.TouchMode.MiniTouch"),
         (TouchMode.MaaTouch, "Connection.TouchMode.MaaTouch"),
         (TouchMode.Adb, "Connection.TouchMode.AdbInput"),
-        (TouchMode.ModAvdExtras, "Connection.TouchMode.ModAvdExtras"));
+        (TouchMode.ModAvdExtras, "Connection.TouchMode.ModAvdExtras"),
+        (TouchMode.WsaExtras, "Connection.TouchMode.WsaExtras"));
 
     public bool IsAdbTouchMode() => TouchMode == TouchMode.Adb;
 
@@ -888,43 +903,31 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
                 return;
             }
 
-            if (value == TouchMode.Adb)
-            {
-                var result = MessageBoxHelper.Show(
-                    LocalizationHelper.GetString("Connection.TouchMode.AdbInput.Warning"),
-                    LocalizationHelper.GetString("Common.Warning"),
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Warning,
-                    ok: LocalizationHelper.GetString("Common.Confirm"),
-                    cancel: LocalizationHelper.GetString("Common.Cancel"),
-                    defaultResult: MessageBoxResult.Cancel);
-                if (result != MessageBoxResult.OK)
-                {
-                    return;
-                }
-            }
-            else if (value == TouchMode.MaaTouch && ConnectConfig == ConnectConfig.LDPlayer)
-            {
-                var result = MessageBoxHelper.Show(
-                    LocalizationHelper.GetString("Connection.TouchMode.LDPlayerMaaTouch.Confirm"),
-                    LocalizationHelper.GetString("Common.Warning"),
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Warning,
-                    ok: LocalizationHelper.GetString("Common.Confirm"),
-                    cancel: LocalizationHelper.GetString("Common.Cancel"),
-                    defaultResult: MessageBoxResult.Cancel);
-                if (result != MessageBoxResult.OK)
-                {
-                    return;
-                }
-            }
-
             SetAndNotify(ref field, value);
             UpdateInstanceSettings();
             ConfigFactory.CurrentConfig.Gui.ConnectSettings.TouchMode = value;
 
             // 触控模式决定控制器子类，Core 侧需重连才能重建控制器实例
             Instances.AsstProxy.Connected = false;
+
+            if (value == TouchMode.Adb)
+            {
+                MessageBoxHelper.Show(
+                    LocalizationHelper.GetString("Connection.TouchMode.Tip"),
+                    LocalizationHelper.GetString("Common.Warning"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning,
+                    ok: LocalizationHelper.GetString("Common.Ok"));
+            }
+            else if (value == TouchMode.MaaTouch && ConnectConfig == ConnectConfig.LDPlayer)
+            {
+                MessageBoxHelper.Show(
+                    LocalizationHelper.GetString("Connection.TouchMode.LDPlayerMaaTouch.Warning"),
+                    LocalizationHelper.GetString("Common.Warning"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning,
+                    ok: LocalizationHelper.GetString("Common.Ok"));
+            }
         }
     } = ConfigFactory.CurrentConfig.Gui.ConnectSettings.TouchMode;
 

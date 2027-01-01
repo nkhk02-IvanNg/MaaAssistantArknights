@@ -65,7 +65,6 @@ public static class ConfigFactory
 
     private static readonly List<string> _brokenConfigs = [];
 
-    // TODO: 参考 ConfigurationHelper ，拆几个函数出来
     private static readonly Lazy<Root> _rootConfig = new(() => {
         lock (_lock)
         {
@@ -502,7 +501,7 @@ public static class ConfigFactory
             var config = JsonSerializer.Deserialize<SpecificConfig>(JsonSerializer.Serialize(Root.Configurations[copyFrom], _options), _options) ?? new();
             foreach (var task in config.TaskQueue)
             {
-                task.ClearInstanceRecords();
+                task.ClearTaskData();
             }
 
             Root.Configurations[configName] = config;
@@ -527,19 +526,5 @@ public static class ConfigFactory
 
         Root.Configurations.Remove(configName);
         return true;
-    }
-
-    public static List<string> ConfigKeys
-    {
-        get {
-            var lists = new List<string>(Root.Configurations.Count);
-            using var enumerator = Root.Configurations.GetEnumerator();
-            while (enumerator.MoveNext())
-            {
-                lists.Add(enumerator.Current.Key);
-            }
-
-            return lists;
-        }
     }
 }

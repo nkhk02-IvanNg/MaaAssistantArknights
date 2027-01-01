@@ -401,7 +401,6 @@ public class RemoteControlService
                     }
 
                 case "Settings-ConnectAddress":
-                    // ConfigurationHelper.SetValue(type.Split('-')[1], data);
                     await Execute.OnUIThreadAsync(() => {
                         SettingsViewModel.ConnectSettings.ConnectAddress = data;
                     });
@@ -411,7 +410,7 @@ public class RemoteControlService
                         if (TaskQueueViewModel.FightTask.StagePlan.Count != 1)
                         {
                             TaskQueueViewModel.FightTask.StagePlan.Clear();
-                            TaskQueueViewModel.FightTask.StagePlan.Add(new());
+                            TaskQueueViewModel.FightTask.AddStageToPlan();
                         }
                         TaskQueueViewModel.FightTask.StagePlan[0].Stage = data;
                     });
